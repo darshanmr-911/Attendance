@@ -5,6 +5,7 @@ import '../features/authentication/application/auth_controller.dart';
 import '../features/authentication/presentation/login_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/people/student_management_screen.dart';
+import '../features/people/teacher_management_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authControllerProvider);
@@ -27,6 +28,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/students',
         builder: (context, state) => const StudentManagementScreen(),
+      ),
+      GoRoute(
+        path: '/teachers',
+        builder: (context, state) => const TeacherManagementScreen(),
       ),
     ],
   );

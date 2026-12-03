@@ -116,6 +116,7 @@ void main() {
 
     expect(find.text('AttendAlert API: healthy'), findsOneWidget);
     expect(find.text('College overview'), findsOneWidget);
+    expect(find.byKey(const Key('manage-teachers')), findsOneWidget);
     expect(find.byKey(const Key('manage-students')), findsOneWidget);
     expect(
       find.text(
@@ -272,6 +273,8 @@ void main() {
 
     expect(find.text('BSc Computer Science A · CS101'), findsOneWidget);
     expect(find.text('A Student'), findsOneWidget);
+    expect(find.byKey(const Key('manage-students')), findsNothing);
+    expect(find.byKey(const Key('manage-teachers')), findsNothing);
     expect(find.text('Your classes'), findsOneWidget);
     expect(find.text('Today: 100.00 attendance'), findsOneWidget);
     expect(find.text('Shortages'), findsOneWidget);

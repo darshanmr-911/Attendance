@@ -38,6 +38,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               onPressed: () => context.push('/students'),
               icon: const Icon(Icons.groups_outlined),
             ),
+          if (profile.asData?.value.role == 'hod')
+            IconButton(
+              key: const Key('manage-teachers'),
+              tooltip: 'Manage teachers',
+              onPressed: () => context.push('/teachers'),
+              icon: const Icon(Icons.badge_outlined),
+            ),
           IconButton(
             tooltip: 'Log out',
             onPressed: () async {
