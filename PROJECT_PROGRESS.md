@@ -42,12 +42,12 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Configurable Twilio parent SMS alerts for absences and attendance shortages, with idempotent history, provider-confirmed status, bounded retries, secure settings, and mocked tests.
 - [x] Add dependency-free CSV, XLSX, and PDF attendance report exports with teacher/HOD scope and filtered report data.
 - [x] Add grouped daily/monthly/student/subject/class/department attendance summary reports.
-- [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
+- [x] Add remaining Flutter management screens, search, and broader responsive navigation.
 - [x] Add a Flutter screen for scoped parent SMS delivery history, provider state, and retry errors.
 - [x] Add Flutter attendance reports with grouped summaries, date filters, and CSV clipboard export.
 - [x] Add mobile XLSX/PDF report download and native sharing actions.
 - [x] Expand backend and Flutter automated tests; verify Android, iOS simulator, and macOS debug builds.
-- [ ] Complete setup and API documentation for the remaining implemented features.
+- [x] Complete setup and API documentation for the implemented features, including attendance audit history, mobile navigation, report sharing, and SMS history.
 
 ## Verification baseline
 
@@ -56,7 +56,8 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 32 tests passed, including dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
 - Flutter 3.47.5 debug builds: Android APK, iOS simulator app, and macOS app all built successfully with `share_plus` registered.
-- SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Remaining Flutter management screens and broader navigation are still pending.
+- Narrow-screen Flutter navigation groups history, SMS, reports, and HOD management in a single overflow menu; `flutter analyze` and all 32 widget/unit tests passed after the change.
+- SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Production deployment and live provider verification remain operational tasks.
 
 ## Known repository and security issues
 
@@ -66,8 +67,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Improve narrow-screen navigation for dashboard reports, SMS history, and management.
+Review production deployment configuration, operational safeguards, and remaining end-to-end integration needs.
 
 ## Latest feature commit
 
-`3717f2f feat: share PDF and XLSX attendance reports` — pushed to `origin/main`.
+`1022b91 feat: simplify responsive dashboard navigation` — pushed to `origin/main`.

@@ -152,6 +152,17 @@ backend environment (default `75`); an optional `threshold` query parameter can
 override it for a report. Optional `assignment`, `class_section`, `subject`,
 `date_from`, and `date_to` query parameters narrow the report.
 
+### Attendance audit history
+
+`GET /api/v1/attendance/audit/` returns immutable snapshots for attendance
+creation, updates, and deletion. Each event includes its action timestamp,
+actor, assignment, attendance record ID when it still exists, and old/new
+attendance values. Deleted records retain their final snapshot. Teachers see
+only events they created; HODs see events in their department; platform
+superusers can see all events. Optional `assignment` and `action` filters
+narrow the list (`action` is `created`, `updated`, or `deleted`). Results are
+paginated with 100 events per page by default; `page_size` can be set up to 500.
+
 ## Reports
 
 `GET /api/v1/reports/attendance/` returns attendance rows and status totals as

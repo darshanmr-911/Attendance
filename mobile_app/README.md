@@ -1,17 +1,45 @@
-# attend_alert
+# AttendAlert mobile app
 
-A new Flutter project.
+This Flutter app provides role-aware attendance and academic management for
+AttendAlert. It uses Riverpod for state, Dio for API requests, GoRouter for
+navigation, and secure storage for JWT tokens. The root [setup guide](../documentation/setup.md)
+covers prerequisites, backend setup, device networking, and test commands.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- Email/password sign-in with automatic authenticated routing
+- Teacher attendance entry, correction, shortage review, and assigned-class
+  rosters
+- HOD student, teacher, department, class, semester, subject, and teaching
+  assignment management
+- Scoped attendance audit history, parent SMS history, and grouped attendance
+  reports
+- CSV copy plus PDF and XLSX native sharing from report results
+- A compact dashboard overflow menu for history, reports, SMS, and HOD tools
 
-A few resources to get you started if this is your first Flutter project:
+## Run locally
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+From this directory, install dependencies and launch on an available device:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter devices
+flutter run -d <device-id>
+```
+
+The default API URL is `http://10.0.2.2:8000/api/v1` on Android emulators and
+`http://127.0.0.1:8000/api/v1` on iOS simulators and macOS. Override it for a
+different backend with:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://<host>:8000/api/v1
+```
+
+See the setup guide for physical-device networking and Android signing details.
+
+## Verify
+
+```bash
+flutter analyze
+flutter test
+```
