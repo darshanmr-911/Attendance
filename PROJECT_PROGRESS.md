@@ -54,6 +54,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add complete request/response/filter metadata to the OpenAPI schema and resolve schema-generation warnings.
 - [x] Add push/PR CI jobs for Django checks, OpenAPI validation, backend tests, Flutter analysis/tests, and Android debug builds; verify the first GitHub Actions run.
 - [x] Run Django production `check --deploy` in CI with generated ephemeral credentials and secure HSTS settings; verify the hosted run.
+- [ ] Add production static asset serving with WhiteNoise and document the Gunicorn release command; verify `collectstatic` and backend tests.
 
 ## Verification baseline
 

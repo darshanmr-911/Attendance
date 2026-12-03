@@ -53,6 +53,7 @@ the following checks as part of release preparation:
 ```bash
 DJANGO_SETTINGS_MODULE=config.settings.production python manage.py check --deploy
 DJANGO_SETTINGS_MODULE=config.settings.production python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=config.settings.production python manage.py collectstatic --noinput
 DJANGO_SETTINGS_MODULE=config.settings.production python manage.py migrate
 ```
 
@@ -61,7 +62,17 @@ Supply a unique random `DJANGO_SECRET_KEY`, PostgreSQL credentials, exact
 `CSRF_TRUSTED_ORIGINS`. `SECURE_PROXY_SSL_HEADER` trusts
 `X-Forwarded-Proto`; configure the reverse proxy to remove any client-supplied
 value and set the header itself. Do not expose Django directly to untrusted
-networks.
+networks. Start the WSGI application with Gunicorn from `backend/`:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings.production gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-3}
+```
+
+Production middleware uses WhiteNoise with compressed, manifest-named static
+assets for Django admin. Run `collectstatic` during release preparation, before
+starting application workers. User-uploaded media is not currently part of the
+application; if added, store it in a durable private object store rather than
+WhiteNoise or an ephemeral application filesystem.
 
 HSTS is enabled for the production host with a one-year max age. HSTS coverage
 for subdomains and browser preload are opt-in through

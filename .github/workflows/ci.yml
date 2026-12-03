@@ -50,6 +50,8 @@ jobs:
           python - <<'PY'
           import os
           import secrets
+          import subprocess
+          import sys
 
           os.environ.update({
               "DJANGO_SETTINGS_MODULE": "config.settings.production",
@@ -66,9 +68,28 @@ jobs:
               "SECURE_HSTS_PRELOAD": "true",
           })
 
-          from django.core.management import execute_from_command_line
+          import django
+          django.setup()
 
-          execute_from_command_line(["manage.py", "check", "--deploy"])
+          from django.contrib.staticfiles.storage import staticfiles_storage
+          from django.core.management import call_command
+          from django.test import Client
+
+          call_command("check", deploy=True)
+          call_command("collectstatic", interactive=False)
+          static_response = Client().get(
+              staticfiles_storage.url("admin/css/base.css"),
+              secure=True,
+              HTTP_HOST="api.example.test",
+          )
+          assert static_response.status_code == 200, static_response.status_code
+          assert "text/css" in static_response["Content-Type"]
+
+          subprocess.run(
+              [sys.executable, "-m", "gunicorn", "--check-config", "config.wsgi:application"],
+              check=True,
+              env=os.environ.copy(),
+          )
           PY
 
       - name: Run backend tests
