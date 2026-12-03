@@ -53,6 +53,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Make HSTS subdomain/preload settings opt-in and document production proxy and release checks.
 - [x] Add complete request/response/filter metadata to the OpenAPI schema and resolve schema-generation warnings.
 - [x] Add push/PR CI jobs for Django checks, OpenAPI validation, backend tests, Flutter analysis/tests, and Android debug builds; verify the first GitHub Actions run.
+- [ ] Run Django production `check --deploy` in CI with generated ephemeral credentials and secure HSTS settings; verify the hosted run.
 
 ## Verification baseline
 
@@ -74,7 +75,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Review remaining deployment and operations requirements, then add automated checks or documentation for any concrete gaps.
+Continue reviewing deployment and operations requirements, especially static assets, application server, and background job scheduling.
 
 ## Latest feature commit
 

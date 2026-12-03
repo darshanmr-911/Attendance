@@ -66,3 +66,5 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Flutter login form, secure token storage, role-aware dashboard, HOD student/teacher/academic setup and assignment management, class attendance entry/correction, shortage review, and attendance history
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for implementation status and remaining operational work. SMS sends remain disabled until credentials are configured; production use still requires deployment safeguards.
+
+GitHub Actions runs backend and Flutter checks on pushes and pull requests to `main`, including OpenAPI validation, Django deployment security checks with generated CI-only credentials, and an Android debug build.
