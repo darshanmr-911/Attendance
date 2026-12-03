@@ -36,6 +36,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add HOD class/section, academic year/semester, and subject management screens in Flutter.
 - [x] Add HOD teaching assignment management to complete the management navigation.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
+- [x] Restrict teacher student-roster subject filters to matching active class assignments and validate subject IDs.
 - [x] Add immutable attendance audit history for individual and batch create/update/delete operations, scoped HOD/teacher reads, and Flutter review.
 - [ ] Add broader dashboard aggregates.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
@@ -49,7 +50,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
-- Django `manage.py test`: 76 tests passed, including scoped aggregate dashboards, enrollment enforcement, attendance audit history, and CSV/XLSX/PDF report export, filtering, and permission coverage.
+- Django `manage.py test`: 78 tests passed, including scoped aggregate dashboards, enrollment enforcement, attendance audit history, CSV/XLSX/PDF export, and teacher subject-filter authorization.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including dashboard summaries, HOD department/student/teacher/class/academic calendar/subject/assignment management, attendance audit review, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
 - SMS delivery and broader report views remain unimplemented.
 
@@ -60,8 +61,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Review remaining management API permissions and define department-level data scope.
+Continue auditing management API permissions and department-level data scope.
 
 ## Latest feature commit
 
-`805be6e feat: add CSV XLSX and PDF report exports` — pushed to `origin/main`.
+`1a7b1cb fix: scope student subject filters to teacher assignments` — pushed to `origin/main`.
