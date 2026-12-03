@@ -50,8 +50,9 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - HOD-managed teaching assignments with teacher-scoped class rosters
 - Daily and atomic bulk attendance APIs with teacher scoping and shortage analytics
 - Filtered attendance reports with teacher-scoped JSON results and CSV export
+- Immutable attendance audit history for individual and batch writes, with HOD-wide and teacher-own-action access
 - Role-scoped aggregate dashboard summaries with recent attendance totals
 - Student/subject enrollment management and enrollment-aware attendance rosters
-- Flutter login form, secure token storage, role-aware aggregate dashboard, HOD department/student/teacher management, class attendance entry/correction, and shortage review
+- Flutter login form, secure token storage, role-aware dashboard, HOD student/teacher/academic setup and assignment management, class attendance entry/correction, shortage review, and attendance history
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. Production use still requires the remaining department-scope controls, delivery/export features, and deployment safeguards.
