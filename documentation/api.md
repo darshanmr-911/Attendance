@@ -69,10 +69,12 @@ Success returns HTTP 205 with an empty body.
 
 ## Dashboard data
 
-The mobile dashboard uses the authenticated profile endpoint above and the public
-health endpoint. Attendance APIs now support teacher entry and review; dashboard
-aggregates and notification events are not yet available, so the app should not
-show fabricated attendance statistics or notification counts.
+`GET /api/v1/dashboard/summary/` returns aggregate counts for students, teachers,
+classes, subjects, and departments; today's attendance totals and percentage; a
+seven-day daily attendance summary; and the count of students below the configured
+attendance threshold. The endpoint requires an HOD or teacher account. HODs receive
+college-wide totals; teachers receive totals limited to their own active teaching
+assignments. The response contains no student names or contact details.
 
 ## Academic management
 
@@ -100,6 +102,12 @@ and profiles at `/api/v1/people/teachers/`; the submitted password is write-only
 A teacher can read only their own profile, while HODs can list and manage all
 teacher profiles.
 
+HODs manage student/subject enrollments at `/api/v1/people/enrollments/`. A
+student and subject must belong to the same department and semester, and each pair
+can be enrolled once. Teachers can list only active enrollments for their own
+active class/subject assignments. Student roster requests accept a `subject`
+filter to return only students actively enrolled in that subject.
+
 HODs manage teaching assignments at `/api/v1/assignments/teaching/`. Each class
 and subject pair can have only one active teacher assignment. Teachers can list
 and view only their own active assignments. A teacher can read a roster only for
@@ -114,7 +122,8 @@ assignments; HODs can review and manage all records. Each record contains an
 assignment, student, date, status (`present`, `absent`, `late`, or `excused`),
 and optional note. The student must belong to the assignment's class, the date
 must be within the semester, and only active assignments, classes, and students
-accept new records. A student can have at most one record per assignment per day;
+with an active enrollment in the assigned subject accept new records. A student
+can have at most one record per assignment per day;
 the database also enforces this uniqueness. List endpoints support filters for
 assignment, student, date, and status.
 

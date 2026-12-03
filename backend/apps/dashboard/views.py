@@ -1,0 +1,110 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.conf import settings
+from django.db.models import Count, F, Q
+from django.utils import timezone
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.academics.models import ClassSection, Department, Subject
+from apps.assignments.models import TeachingAssignment
+from apps.attendance.models import AttendanceRecord
+from apps.authentication.models import User
+from apps.authentication.permissions import IsHODOrTeacher
+from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
+
+
+class DashboardSummaryView(APIView):
+    permission_classes = (IsHODOrTeacher,)
+
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        is_hod = user.is_superuser or user.role == User.Role.HOD
+        assignments = TeachingAssignment.objects.filter(
+            is_active=True, teacher__is_active=True, class_section__is_active=True
+        )
+        if not is_hod:
+            assignments = assignments.filter(teacher__user=user)
+
+        if is_hod:
+            student_count = Student.objects.filter(is_active=True).count()
+            teacher_count = TeacherProfile.objects.filter(is_active=True).count()
+            class_count = ClassSection.objects.filter(is_active=True).count()
+            subject_count = Subject.objects.filter(is_active=True).count()
+            department_count = Department.objects.filter(is_active=True).count()
+        else:
+            student_count = StudentSubjectEnrollment.objects.filter(
+                is_active=True,
+                student__is_active=True,
+                subject__teaching_assignments__in=assignments,
+            ).values("student_id").distinct().count()
+            teacher_count = 1 if assignments.exists() else 0
+            class_count = assignments.values("class_section_id").distinct().count()
+            subject_count = assignments.values("subject_id").distinct().count()
+            department_count = assignments.values("class_section__department_id").distinct().count()
+
+        records = AttendanceRecord.objects.filter(assignment__in=assignments)
+        today = timezone.localdate()
+        today_records = records.filter(date=today)
+        today_totals = today_records.aggregate(
+            present=Count("id", filter=Q(status=AttendanceRecord.Status.PRESENT)),
+            late=Count("id", filter=Q(status=AttendanceRecord.Status.LATE)),
+            absent=Count("id", filter=Q(status=AttendanceRecord.Status.ABSENT)),
+            excused=Count("id", filter=Q(status=AttendanceRecord.Status.EXCUSED)),
+        )
+        eligible_today = today_totals["present"] + today_totals["late"] + today_totals["absent"]
+        attended_today = today_totals["present"] + today_totals["late"]
+
+        activity_start = today - timedelta(days=6)
+        activity = records.filter(date__gte=activity_start, date__lte=today).values("date").annotate(
+            present=Count("id", filter=Q(status=AttendanceRecord.Status.PRESENT)),
+            late=Count("id", filter=Q(status=AttendanceRecord.Status.LATE)),
+            absent=Count("id", filter=Q(status=AttendanceRecord.Status.ABSENT)),
+            excused=Count("id", filter=Q(status=AttendanceRecord.Status.EXCUSED)),
+        ).order_by("date")
+
+        student_assignment_attendance = records.filter(
+            student__is_active=True,
+            student__subject_enrollments__is_active=True,
+            student__subject_enrollments__subject_id=F("assignment__subject_id"),
+        ).values("assignment_id", "student_id").annotate(
+            eligible=Count("id", filter=Q(status__in=(
+                AttendanceRecord.Status.PRESENT,
+                AttendanceRecord.Status.LATE,
+                AttendanceRecord.Status.ABSENT,
+            ))),
+            attended=Count("id", filter=Q(status__in=(
+                AttendanceRecord.Status.PRESENT, AttendanceRecord.Status.LATE
+            ))),
+        )
+        shortage_count = sum(
+            row["eligible"] > 0
+            and Decimal(row["attended"] * 100) / row["eligible"] < Decimal(str(settings.ATTENDANCE_SHORTAGE_THRESHOLD))
+            for row in student_assignment_attendance
+        )
+
+        return Response({
+            "role": "hod" if is_hod else "teacher",
+            "counts": {
+                "students": student_count,
+                "teachers": teacher_count,
+                "classes": class_count,
+                "subjects": subject_count,
+                "departments": department_count,
+            },
+            "today": {
+                **today_totals,
+                "eligible_sessions": eligible_today,
+                "attended_sessions": attended_today,
+                "attendance_percentage": (
+                    str((Decimal(attended_today * 100) / eligible_today).quantize(Decimal("0.01")))
+                    if eligible_today else None
+                ),
+            },
+            "shortage_count": shortage_count,
+            "recent_activity": [
+                {"date": row["date"].isoformat(), **{key: row[key] for key in ("present", "late", "absent", "excused")}}
+                for row in activity
+            ],
+        })
