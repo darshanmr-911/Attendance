@@ -133,6 +133,16 @@ backend environment (default `75`); an optional `threshold` query parameter can
 override it for a report. Optional `assignment`, `class_section`, `subject`,
 `date_from`, and `date_to` query parameters narrow the report.
 
+## Reports
+
+`GET /api/v1/reports/attendance/` returns attendance rows and status totals as
+JSON. Add `export=csv` to download the same filtered report as a CSV file. Both
+formats accept `assignment`, `class_section`, `department`, `subject`, `student`,
+`date`, `date_from`, `date_to`, and `status` filters. Teachers only see records
+for their own active assignments; HODs can review all records. The export
+contains attendance and academic identifiers, not student or guardian contact
+details.
+
 ## API schema
 
 - Swagger UI: `GET /api/v1/docs/`

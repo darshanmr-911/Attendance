@@ -48,6 +48,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - HOD-managed student records and teacher account/profile management
 - HOD-managed teaching assignments with teacher-scoped class rosters
 - Daily and atomic bulk attendance APIs with teacher scoping and shortage analytics
+- Filtered attendance reports with teacher-scoped JSON results and CSV export
 - Flutter login form, secure token storage, authenticated dashboard health, class attendance entry/correction, and shortage review
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. Production use still requires the remaining department-scope controls, delivery/export features, and deployment safeguards.

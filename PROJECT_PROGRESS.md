@@ -22,6 +22,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Replace the nested Flutter gitlink with regular source files in the Attendance repository.
 - [x] Attach the securely stored access token to authenticated Flutter API requests.
 - [x] Add Flutter class attendance entry, correction, and shortage review for assigned classes.
+- [x] Add filtered teacher/HOD attendance reports with JSON summaries and CSV export.
 
 ## Remaining work
 
@@ -30,7 +31,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [ ] Student/subject enrollment and attendance audit history beyond current record updates.
 - [ ] Attendance audit history and broader dashboard aggregates.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
-- [ ] Daily/monthly/student/subject/class/department/shortage reports and PDF, Excel, and CSV exports.
+- [ ] Add PDF and Excel exports and broader daily/monthly/student/subject/class/department report views.
 - [ ] Add Flutter profile-aware dashboard summaries, management screens, search, and broader responsive navigation.
 - [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
 - [ ] Complete setup and API documentation for the implemented features.
@@ -39,9 +40,9 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after attendance changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after attendance changes.
-- Django `manage.py test`: 53 tests passed, including attendance entry, bulk validation, analytics, access scoping, date/class validation, and duplicate prevention.
+- Django `manage.py test`: 58 tests passed, including report filters, teacher scoping, and contact-field exclusion.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 12 tests passed, including JWT requests, roster loading, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
-- SMS delivery and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
+- SMS delivery and PDF/Excel exports remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
 
 ## Known repository and security issues
 
@@ -50,8 +51,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add aggregate dashboard summaries and management workflows to Flutter.
+Add aggregate dashboard summaries and management workflows to Flutter, then add PDF/Excel reports.
 
 ## Latest published commit
 
-`ef79ff8 fix: attach stored JWT to Flutter API requests` — pushed to `origin/main`.
+`a9f0b50 feat: add Flutter attendance and shortage screens` — pushed to `origin/main`.
