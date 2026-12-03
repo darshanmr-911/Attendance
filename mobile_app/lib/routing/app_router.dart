@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../features/authentication/application/auth_controller.dart';
 import '../features/authentication/presentation/login_screen.dart';
 import '../features/academics/department_management_screen.dart';
+import '../features/academics/class_management_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/people/student_management_screen.dart';
 import '../features/people/teacher_management_screen.dart';
@@ -37,6 +38,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/departments',
         builder: (context, state) => const DepartmentManagementScreen(),
+      ),
+      GoRoute(
+        path: '/classes',
+        builder: (context, state) => const ClassManagementScreen(),
       ),
     ],
   );
