@@ -41,7 +41,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [ ] Add broader dashboard aggregates.
 - [x] Configurable Twilio parent SMS alerts for absences and attendance shortages, with idempotent history, provider-confirmed status, bounded retries, secure settings, and mocked tests.
 - [x] Add dependency-free CSV, XLSX, and PDF attendance report exports with teacher/HOD scope and filtered report data.
-- [ ] Add broader daily/monthly/student/subject/class/department report views.
+- [x] Add grouped daily/monthly/student/subject/class/department attendance summary reports.
 - [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
 - [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
 - [ ] Complete setup and API documentation for the remaining implemented features.
@@ -50,9 +50,9 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
-- Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 96 tests passed, including SMS provider, retry, idempotency, privacy, scope, reports, and exports.
+- Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 99 tests passed, including SMS provider, retry, idempotency, privacy, report grouping, scope, and exports.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including the department screen's HOD edit-only behavior, dashboard summaries, HOD student/teacher/class/academic calendar/subject/assignment management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
-- SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Broader report views remain unimplemented.
+- SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Broader dashboard aggregates and remaining management screens are still pending.
 
 ## Known repository and security issues
 
@@ -62,8 +62,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Implement broader daily/monthly/student/subject/class/department report views.
+Add broader dashboard aggregates for daily and monthly attendance trends.
 
 ## Latest feature commit
 
-`025230a feat: add configurable parent SMS notifications` — pushed to `origin/main`.
+`612912b feat: add grouped attendance summary reports` — pushed to `origin/main`.

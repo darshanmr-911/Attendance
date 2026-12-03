@@ -158,6 +158,14 @@ for their own active assignments; HODs can review records in their department. P
 contains attendance and academic identifiers, not student or guardian contact
 details.
 
+`GET /api/v1/reports/attendance/summary/` returns aggregate status counts and
+attendance percentage. Use `group_by=day` (default), `month`, `student`,
+`subject`, `class`, or `department`; the same assignment, class, department,
+subject, student, `date_from`, and `date_to` filters are supported. Present and
+late count as attended, absent counts as eligible, and excused records are
+excluded from the percentage denominator. HOD and teacher visibility follows
+the same scope as detailed attendance reports.
+
 ## SMS notification history
 
 `GET /api/v1/notifications/sms/` lists provider attempts and status for
