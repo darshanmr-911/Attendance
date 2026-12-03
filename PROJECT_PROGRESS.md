@@ -74,4 +74,4 @@ Complete the OpenAPI schema annotations highlighted by `manage.py check --deploy
 
 ## Latest feature commit
 
-`7348d78 feat: add persisted light and dark themes` — pushed to `origin/main`.
+`3319fef fix: make HSTS subdomain policies opt in` — pushed to `origin/main`.
