@@ -13,6 +13,32 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   );
 });
 
+final authenticatedProfileProvider = FutureProvider.autoDispose<AuthenticatedProfile>((ref) {
+  return ref.watch(authRepositoryProvider).getProfile();
+});
+
+class AuthenticatedProfile {
+  const AuthenticatedProfile({required this.id, required this.email, required this.fullName, required this.role});
+
+  final String id;
+  final String email;
+  final String fullName;
+  final String role;
+
+  factory AuthenticatedProfile.fromJson(Map<String, dynamic> json) {
+    if (json['id'] is! String || json['email'] is! String ||
+        json['full_name'] is! String || json['role'] is! String) {
+      throw const ApiException('The server returned an invalid user profile.');
+    }
+    return AuthenticatedProfile(
+      id: json['id'] as String,
+      email: json['email'] as String,
+      fullName: json['full_name'] as String,
+      role: json['role'] as String,
+    );
+  }
+}
+
 class AuthRepository {
   AuthRepository({required this.dio, required this.tokenStorage});
 
@@ -20,6 +46,15 @@ class AuthRepository {
   final SecureTokenStorage tokenStorage;
 
   Future<bool> hasSession() => tokenStorage.hasSession();
+
+  Future<AuthenticatedProfile> getProfile() async {
+    try {
+      final response = await dio.get<Map<String, dynamic>>('/auth/profile/');
+      return AuthenticatedProfile.fromJson(response.data ?? {});
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
 
   Future<void> login({required String email, required String password}) async {
     try {

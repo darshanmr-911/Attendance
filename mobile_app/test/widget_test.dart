@@ -73,6 +73,13 @@ void main() {
                   'shortage_count': 0,
                   'recent_activity': <Object>[],
                 };
+              } else if (options.path == '/auth/profile/') {
+                response = {
+                  'id': '00000000-0000-0000-0000-000000000001',
+                  'email': 'hod@example.com',
+                  'full_name': 'HOD',
+                  'role': 'hod',
+                };
               } else {
                 expect(
                   options.path,
@@ -80,6 +87,7 @@ void main() {
                     '/assignments/teaching/',
                     '/academics/classes/',
                     '/academics/subjects/',
+                    '/people/students/',
                   ),
                 );
                 response = [];
@@ -104,16 +112,20 @@ void main() {
     expect(find.text('Welcome back'), findsNothing);
     expect(find.text('Log in'), findsNothing);
     expect(find.byTooltip('Log out'), findsOneWidget);
-    expect(requestCount, 5);
+    expect(requestCount, 6);
 
     expect(find.text('AttendAlert API: healthy'), findsOneWidget);
     expect(find.text('College overview'), findsOneWidget);
+    expect(find.byKey(const Key('manage-students')), findsOneWidget);
     expect(
       find.text(
         'No active teaching assignments are available.',
       ),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const Key('manage-students')));
+    await tester.pumpAndSettle();
+    expect(find.text('Students'), findsOneWidget);
   });
 
   testWidgets('dashboard reports backend connection failures', (tester) async {
@@ -227,6 +239,13 @@ void main() {
             },
             'shortage_count': 2,
             'recent_activity': <Object>[],
+          };
+        case '/auth/profile/':
+          body = {
+            'id': '00000000-0000-0000-0000-000000000002',
+            'email': 'teacher@example.com',
+            'full_name': 'Teacher',
+            'role': 'teacher',
           };
         default:
           throw StateError('Unexpected API route: ${options.path}');

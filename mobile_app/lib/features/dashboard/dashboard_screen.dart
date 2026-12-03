@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../attendance/data/attendance_repository.dart';
 import '../authentication/application/auth_controller.dart';
+import '../authentication/data/auth_repository.dart';
 import 'dashboard_controller.dart';
 import 'dashboard_summary_card.dart';
 
@@ -24,10 +26,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final assignments = ref.watch(teachingAssignmentsProvider);
     final health = ref.watch(backendHealthProvider);
     final summary = ref.watch(dashboardSummaryProvider);
+    final profile = ref.watch(authenticatedProfileProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
+          if (profile.asData?.value.role == 'hod')
+            IconButton(
+              key: const Key('manage-students'),
+              tooltip: 'Manage students',
+              onPressed: () => context.push('/students'),
+              icon: const Icon(Icons.groups_outlined),
+            ),
           IconButton(
             tooltip: 'Log out',
             onPressed: () async {
