@@ -73,4 +73,4 @@ Review production deployment configuration, operational safeguards, and remainin
 
 ## Latest feature commit
 
-`194f54d feat: add public demo dashboard` — pushed to `origin/main`.
+`7348d78 feat: add persisted light and dark themes` — pushed to `origin/main`.
