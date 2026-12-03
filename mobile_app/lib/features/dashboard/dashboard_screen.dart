@@ -31,6 +31,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
+          IconButton(
+            tooltip: 'Attendance history',
+            onPressed: () => context.push('/attendance-audit'),
+            icon: const Icon(Icons.history),
+          ),
           if (profile.asData?.value.role == 'hod')
             PopupMenuButton<String>(
               key: const Key('management-menu'),
