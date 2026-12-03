@@ -1,6 +1,10 @@
 from datetime import date
+from io import BytesIO
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -8,8 +12,18 @@ from apps.academics.models import AcademicYear, ClassSection, Department, Semest
 from apps.assignments.models import TeachingAssignment
 from apps.attendance.models import AttendanceRecord
 from apps.people.models import Student, TeacherProfile
+from .exporters import pdf_bytes
 
 User = get_user_model()
+
+
+def _export_content(response, export):
+    if export == "csv":
+        return b"".join(response.streaming_content)
+    if export == "xlsx":
+        with ZipFile(BytesIO(response.content)) as workbook:
+            return workbook.read("xl/worksheets/sheet1.xml")
+    return response.content
 
 
 class AttendanceReportApiTests(APITestCase):
@@ -88,6 +102,34 @@ class AttendanceReportApiTests(APITestCase):
         self.assertEqual(response.data["count"], 2)
         self.assertEqual(response.data["summary"]["absent"], 1)
 
+    def test_each_supported_filter_is_applied_server_side(self):
+        self.client.force_authenticate(self.hod)
+        filters = (
+            ("assignment", self.assignment.pk, 1),
+            ("class_section", self.class_section.pk, 2),
+            ("department", self.department.pk, 2),
+            ("subject", self.subject.pk, 1),
+            ("student", self.student.pk, 2),
+            ("status", "present", 1),
+            ("date", "2026-09-15", 1),
+            ("date_from", "2026-09-16", 1),
+            ("date_to", "2026-09-15", 1),
+        )
+        for name, value, expected_count in filters:
+            with self.subTest(filter=name):
+                response = self.client.get(self.url, {name: value})
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data["count"], expected_count)
+
+    def test_hod_can_export_college_wide_records_in_each_file_format(self):
+        self.client.force_authenticate(self.hod)
+        for export in ("csv", "xlsx", "pdf"):
+            with self.subTest(export=export):
+                response = self.client.get(f"{self.url}?export={export}")
+                content = _export_content(response, export)
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertIn(b"2026-09-16", content)
+
     def test_filters_support_assignment_status_and_date_range(self):
         self.client.force_authenticate(self.teacher_user)
 
@@ -114,6 +156,67 @@ class AttendanceReportApiTests(APITestCase):
         self.assertNotIn("guardian_phone", content)
         self.assertNotIn("+91 9000000000", content)
 
+    def test_teacher_file_exports_exclude_other_assignments(self):
+        self.client.force_authenticate(self.teacher_user)
+        for export in ("csv", "xlsx", "pdf"):
+            with self.subTest(export=export):
+                response = self.client.get(f"{self.url}?export={export}")
+                content = _export_content(response, export)
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertIn(b"2026-09-15", content)
+                self.assertNotIn(b"2026-09-16", content)
+
+    def test_xlsx_export_is_a_valid_workbook_with_inline_text_cells(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(f"{self.url}?export=xlsx")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        self.assertIn('filename="attendalert-attendance.xlsx"', response["Content-Disposition"])
+        with ZipFile(BytesIO(response.content)) as workbook:
+            self.assertIsNone(workbook.testzip())
+            self.assertIn("[Content_Types].xml", workbook.namelist())
+            self.assertIn("xl/workbook.xml", workbook.namelist())
+            self.assertIn("xl/_rels/workbook.xml.rels", workbook.namelist())
+            for name in workbook.namelist():
+                if name.endswith(".xml") or name.endswith(".rels"):
+                    ElementTree.fromstring(workbook.read(name))
+            sheet_content = workbook.read("xl/worksheets/sheet1.xml")
+            sheet = ElementTree.fromstring(sheet_content)
+            namespace = {
+                "sheet": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+            }
+            cells = sheet.findall(".//sheet:c", namespace)
+            self.assertTrue(cells)
+            self.assertTrue(all(cell.attrib["t"] == "inlineStr" for cell in cells))
+            self.assertIn(b"Student One", sheet_content)
+            self.assertIn(b"=1+1", sheet_content)
+
+    def test_pdf_export_is_a_paginated_pdf_attachment(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(f"{self.url}?export=pdf&status=present")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn('filename="attendalert-attendance.pdf"', response["Content-Disposition"])
+        self.assertTrue(response.content.startswith(b"%PDF-1.4"))
+        self.assertIn(b"Student One", response.content)
+        self.assertIn(b"student_name", response.content)
+        self.assertIn(b"Applied filters: status: present", response.content)
+
+    def test_pdf_export_explains_when_filters_return_no_rows(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(f"{self.url}?export=pdf&status=excused")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn(b"No attendance records matched these filters.", response.content)
+
     def test_invalid_report_filters_return_validation_errors(self):
         self.client.force_authenticate(self.teacher_user)
 
@@ -124,3 +227,37 @@ class AttendanceReportApiTests(APITestCase):
         self.assertEqual(invalid_date.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(invalid_status.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(invalid_export.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_students_and_anonymous_users_cannot_access_report_exports(self):
+        student_user = User.objects.create_user(
+            email="student@example.com",
+            full_name="Student Account",
+            password="Test-Password-123!",
+            role="student",
+        )
+        self.client.force_authenticate(student_user)
+        student_response = self.client.get(f"{self.url}?export=xlsx")
+        self.client.force_authenticate(None)
+        anonymous_response = self.client.get(f"{self.url}?export=pdf")
+
+        self.assertEqual(student_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(anonymous_response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class PdfExportTests(SimpleTestCase):
+    def test_pdf_repeats_title_filters_and_columns_on_new_pages(self):
+        rows = (["2026-09-15", f"student-{index}"] for index in range(60))
+
+        document = pdf_bytes(
+            ("date", "student_id"),
+            rows,
+            filters=("Applied filters: department: 3",),
+        )
+
+        self.assertTrue(document.startswith(b"%PDF-1.4"))
+        self.assertEqual(document.count(b"/Type /Page /Parent"), 2)
+        self.assertEqual(document.count(b"AttendAlert Attendance Report"), 2)
+        self.assertEqual(document.count(b"Applied filters: department: 3"), 2)
+        self.assertEqual(document.count(b"date | student_id"), 2)
+        startxref = int(document.rsplit(b"startxref\n", 1)[1].splitlines()[0])
+        self.assertTrue(document[startxref:].startswith(b"xref\n"))

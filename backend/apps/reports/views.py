@@ -1,6 +1,6 @@
 import csv
 
-from django.http import StreamingHttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
 from apps.attendance.models import AttendanceRecord
+
+from .exporters import pdf_bytes, xlsx_bytes
 
 
 class _CsvEcho:
@@ -84,10 +86,33 @@ class AttendanceReportView(APIView):
             "date", "assignment__class_section__name", "student__roll_number"
         )
         export = request.query_params.get("export", "json").lower()
-        if export not in {"json", "csv"}:
-            raise ValidationError({"export": "Choose json or csv."})
+        if export not in {"json", "csv", "xlsx", "pdf"}:
+            raise ValidationError({"export": "Choose json, csv, xlsx, or pdf."})
         if export == "csv":
             return self._csv_response(queryset)
+        if export in {"xlsx", "pdf"}:
+            rows = self._export_rows(queryset)
+            if export == "xlsx":
+                response = HttpResponse(
+                    xlsx_bytes(self.csv_header, rows),
+                    content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+                response["Content-Disposition"] = (
+                    'attachment; filename="attendalert-attendance.xlsx"'
+                )
+                return response
+            response = HttpResponse(
+                pdf_bytes(
+                    self.csv_header,
+                    rows,
+                    filters=self._pdf_filters(request.query_params),
+                ),
+                content_type="application/pdf",
+            )
+            response["Content-Disposition"] = (
+                'attachment; filename="attendalert-attendance.pdf"'
+            )
+            return response
 
         records = [self._row(record) for record in queryset]
         counts = {value: 0 for value in AttendanceRecord.Status.values}
@@ -119,6 +144,32 @@ class AttendanceReportView(APIView):
             "status": record.status,
             "note": record.note,
         }
+
+    def _export_rows(self, queryset):
+        for record in queryset.iterator(chunk_size=1000):
+            values = self._row(record)
+            yield [values[field] for field in self.csv_header]
+
+    def _pdf_filters(self, query_params):
+        labels = (
+            ("assignment", "assignment"),
+            ("class_section", "class"),
+            ("department", "department"),
+            ("subject", "subject"),
+            ("student", "student"),
+            ("date", "date"),
+            ("date_from", "date from"),
+            ("date_to", "date to"),
+            ("status", "status"),
+        )
+        applied = [
+            f"{label}: {query_params[key]}"
+            for key, label in labels
+            if query_params.get(key)
+        ]
+        return ("Applied filters: " + ", ".join(applied),) if applied else (
+            "Applied filters: all available records",
+        )
 
     def _csv_response(self, queryset):
         writer = csv.writer(_CsvEcho())
