@@ -7,8 +7,9 @@ from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
 from apps.assignments.models import TeachingAssignment
 
+from .audit import attendance_snapshot
 from .bulk_serializers import AttendanceBatchSerializer
-from .models import AttendanceRecord
+from .models import AttendanceAuditEvent, AttendanceRecord
 from .serializers import AttendanceRecordSerializer
 
 
@@ -51,6 +52,18 @@ class AttendanceBatchView(APIView):
                         note=item.get("note", ""),
                     )
                     for item in batch["records"]
+                ]
+            )
+            AttendanceAuditEvent.objects.bulk_create(
+                [
+                    AttendanceAuditEvent(
+                        attendance_record=record,
+                        assignment=assignment,
+                        actor=user,
+                        action=AttendanceAuditEvent.Action.CREATED,
+                        new_values=attendance_snapshot(record),
+                    )
+                    for record in records
                 ]
             )
         return Response(

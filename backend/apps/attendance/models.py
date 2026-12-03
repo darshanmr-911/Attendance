@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.assignments.models import TeachingAssignment
+from apps.authentication.models import User
 from apps.people.models import Student
 
 
@@ -46,3 +47,41 @@ class AttendanceRecord(models.Model):
 
     def __str__(self):
         return f"{self.student} — {self.date} — {self.get_status_display()}"
+
+
+class AttendanceAuditEvent(models.Model):
+    class Action(models.TextChoices):
+        CREATED = "created", "Created"
+        UPDATED = "updated", "Updated"
+        DELETED = "deleted", "Deleted"
+
+    attendance_record = models.ForeignKey(
+        AttendanceRecord,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="audit_events",
+    )
+    assignment = models.ForeignKey(
+        TeachingAssignment,
+        on_delete=models.PROTECT,
+        related_name="attendance_audit_events",
+    )
+    actor = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attendance_audit_events",
+    )
+    action = models.CharField(max_length=12, choices=Action.choices)
+    old_values = models.JSONField(default=dict, blank=True)
+    new_values = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("assignment", "created_at"), name="att_audit_asg_created_idx"),
+            models.Index(fields=("actor", "created_at"), name="att_audit_actor_created_idx"),
+        ]

@@ -6,7 +6,7 @@ from rest_framework.test import APITestCase
 
 from apps.academics.models import AcademicYear, ClassSection, Department, Semester, Subject
 from apps.assignments.models import TeachingAssignment
-from apps.attendance.models import AttendanceRecord
+from apps.attendance.models import AttendanceAuditEvent, AttendanceRecord
 from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
 
 User = get_user_model()
@@ -70,6 +70,44 @@ class AttendanceRecordApiTests(APITestCase):
         self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(update_response.status_code, status.HTTP_200_OK)
         self.assertEqual(update_response.data["status"], AttendanceRecord.Status.LATE)
+        events = AttendanceAuditEvent.objects.order_by("created_at", "pk")
+        self.assertEqual(events.count(), 2)
+        self.assertEqual(events[0].action, AttendanceAuditEvent.Action.CREATED)
+        self.assertEqual(events[0].actor, self.teacher_user)
+        self.assertEqual(events[0].new_values["status"], "present")
+        self.assertEqual(events[1].action, AttendanceAuditEvent.Action.UPDATED)
+        self.assertEqual(events[1].old_values["status"], "present")
+        self.assertEqual(events[1].new_values["status"], "late")
+
+    def test_audit_history_is_scoped_to_teacher_actions_and_visible_to_hod(self):
+        self.client.force_authenticate(self.teacher_user)
+        created = self.client.post(self.url, self.payload, format="json")
+        self.client.patch(
+            f"{self.url}{created.data['id']}/", {"status": "late"}, format="json"
+        )
+        audit_url = "/api/v1/attendance/audit/"
+
+        teacher_history = self.client.get(audit_url)
+        self.client.force_authenticate(self.other_teacher_user)
+        other_teacher_history = self.client.get(audit_url)
+        self.client.force_authenticate(self.hod)
+        hod_history = self.client.get(audit_url)
+
+        self.assertEqual(teacher_history.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(teacher_history.data["results"]), 2)
+        self.assertEqual(other_teacher_history.data["results"], [])
+        self.assertEqual(len(hod_history.data["results"]), 2)
+
+    def test_deleting_attendance_retains_the_audit_snapshot(self):
+        self.client.force_authenticate(self.hod)
+        created = self.client.post(self.url, self.payload, format="json")
+        response = self.client.delete(f"{self.url}{created.data['id']}/")
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        event = AttendanceAuditEvent.objects.get(action=AttendanceAuditEvent.Action.DELETED)
+        self.assertIsNone(event.attendance_record)
+        self.assertEqual(event.old_values["status"], "present")
+        self.assertEqual(event.old_values["student_id"], self.student.student_id)
 
     def test_teacher_cannot_mark_attendance_for_another_teachers_assignment(self):
         other_subject = Subject.objects.create(
@@ -282,6 +320,10 @@ class AttendanceRecordApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(len(response.data), 2)
         self.assertEqual(AttendanceRecord.objects.count(), 2)
+        self.assertEqual(
+            AttendanceAuditEvent.objects.filter(action=AttendanceAuditEvent.Action.CREATED).count(),
+            2,
+        )
 
     def test_batch_rejects_duplicate_students_without_partial_writes(self):
         item = {"student": self.student.pk, "status": "present"}

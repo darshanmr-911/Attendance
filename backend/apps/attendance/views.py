@@ -1,11 +1,17 @@
-from rest_framework.exceptions import PermissionDenied
+from django.db import transaction
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.viewsets import ModelViewSet
+from rest_framework.views import APIView
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
 
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
 from apps.assignments.models import TeachingAssignment
-from .models import AttendanceRecord
+from .audit import attendance_snapshot, record_attendance_event
+from .models import AttendanceAuditEvent, AttendanceRecord
 from .serializers import AttendanceRecordSerializer
+from .audit_serializers import AttendanceAuditEventSerializer
 
 
 class AttendanceRecordViewSet(ModelViewSet):
@@ -60,11 +66,67 @@ class AttendanceRecordViewSet(ModelViewSet):
                 raise PermissionDenied("Teachers can only mark attendance for their own assignments.")
             if not assignment.teacher.is_active:
                 raise PermissionDenied("Inactive teachers cannot mark attendance.")
-        serializer.save()
+        with transaction.atomic():
+            record = serializer.save()
+            record_attendance_event(
+                record=record,
+                actor=user,
+                action=AttendanceAuditEvent.Action.CREATED,
+            )
 
     def perform_update(self, serializer):
         user = self.request.user
         assignment = serializer.validated_data.get("assignment", serializer.instance.assignment)
         if not (user.is_superuser or user.role == User.Role.HOD) and assignment.teacher.user_id != user.pk:
             raise PermissionDenied("Teachers can only edit attendance for their own assignments.")
-        serializer.save()
+        with transaction.atomic():
+            record = serializer.instance
+            old_values = attendance_snapshot(record)
+            record = serializer.save()
+            record_attendance_event(
+                record=record,
+                actor=user,
+                action=AttendanceAuditEvent.Action.UPDATED,
+                old_values=old_values,
+            )
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            record_attendance_event(
+                record=instance,
+                actor=self.request.user,
+                action=AttendanceAuditEvent.Action.DELETED,
+                old_values=attendance_snapshot(instance),
+            )
+            instance.delete()
+
+
+class AttendanceAuditPagination(PageNumberPagination):
+    page_size = 100
+    page_size_query_param = "page_size"
+    max_page_size = 500
+
+
+class AttendanceAuditView(APIView):
+    permission_classes = (IsHODOrTeacher,)
+    pagination_class = AttendanceAuditPagination
+
+    def get(self, request, *args, **kwargs):
+        events = AttendanceAuditEvent.objects.select_related(
+            "actor", "assignment__teacher__user", "assignment__class_section", "assignment__subject"
+        )
+        if not (request.user.is_superuser or request.user.role == User.Role.HOD):
+            events = events.filter(actor=request.user)
+        assignment_id = request.query_params.get("assignment")
+        if assignment_id:
+            events = events.filter(assignment_id=assignment_id)
+        action = request.query_params.get("action")
+        if action:
+            valid_actions = {choice for choice, _label in AttendanceAuditEvent.Action.choices}
+            if action not in valid_actions:
+                raise ValidationError({"action": "Choose created, updated, or deleted."})
+            events = events.filter(action=action)
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(events, request, view=self)
+        serializer = AttendanceAuditEventSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
