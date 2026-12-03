@@ -16,8 +16,10 @@ User = get_user_model()
 class DashboardSummaryApiTests(APITestCase):
     def setUp(self):
         self.today = timezone.localdate()
+        self.department = Department.objects.create(name="Computer Science", code="CSE")
         self.hod = User.objects.create_user(
-            email="hod-dashboard@example.com", full_name="HOD", password="Test-Password-123!", role=User.Role.HOD
+            email="hod-dashboard@example.com", full_name="HOD", password="Test-Password-123!",
+            role=User.Role.HOD, department=self.department,
         )
         self.teacher_user = User.objects.create_user(
             email="teacher-dashboard@example.com", full_name="Teacher", password="Test-Password-123!"
@@ -25,7 +27,6 @@ class DashboardSummaryApiTests(APITestCase):
         self.other_teacher_user = User.objects.create_user(
             email="other-dashboard@example.com", full_name="Other Teacher", password="Test-Password-123!"
         )
-        self.department = Department.objects.create(name="Computer Science", code="CSE")
         year_start = date(self.today.year, 1, 1)
         year_end = date(self.today.year, 12, 31)
         self.year = AcademicYear.objects.create(name="Dashboard Year", start_date=year_start, end_date=year_end)
@@ -86,7 +87,27 @@ class DashboardSummaryApiTests(APITestCase):
         self.assertNotIn("Private Student", str(response.data))
         self.assertNotIn("student_id", response.data)
 
-    def test_hod_summary_covers_all_active_records(self):
+    def test_hod_summary_covers_only_its_department_records(self):
+        other_department = Department.objects.create(name="Mathematics", code="MATH")
+        foreign_class = ClassSection.objects.create(
+            department=other_department, academic_year=self.year,
+            semester=self.semester, name="BSc Mathematics", section="A",
+        )
+        Subject.objects.create(
+            department=other_department, semester=self.semester,
+            code="MATH101", name="Algebra",
+        )
+        foreign_user = User.objects.create_user(
+            email="math-dashboard@example.com", full_name="Math Teacher",
+            password="Test-Password-123!",
+        )
+        TeacherProfile.objects.create(
+            user=foreign_user, department=other_department, employee_id="MATH-DASH-1"
+        )
+        Student.objects.create(
+            student_id="MATH-DASH-STU-1", class_section=foreign_class,
+            roll_number="01", full_name="Foreign Student",
+        )
         self.client.force_authenticate(self.hod)
 
         response = self.client.get("/api/v1/dashboard/summary/")

@@ -14,8 +14,10 @@ User = get_user_model()
 
 class AttendanceRecordApiTests(APITestCase):
     def setUp(self):
+        self.department = Department.objects.create(name="Computer Science", code="CSE")
         self.hod = User.objects.create_user(
-            email="hod@example.com", full_name="HOD", password="Test-Password-123!", role=User.Role.HOD
+            email="hod@example.com", full_name="HOD", password="Test-Password-123!",
+            role=User.Role.HOD, department=self.department,
         )
         self.teacher_user = User.objects.create_user(
             email="teacher@example.com", full_name="Teacher", password="Test-Password-123!"
@@ -23,7 +25,6 @@ class AttendanceRecordApiTests(APITestCase):
         self.other_teacher_user = User.objects.create_user(
             email="other@example.com", full_name="Other Teacher", password="Test-Password-123!"
         )
-        self.department = Department.objects.create(name="Computer Science", code="CSE")
         self.year = AcademicYear.objects.create(
             name="2026-27", start_date=date(2026, 6, 1), end_date=date(2027, 5, 31)
         )
@@ -227,6 +228,58 @@ class AttendanceRecordApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data[0]["id"], record.pk)
+
+    def test_hod_cannot_read_or_write_attendance_in_another_department(self):
+        other_department = Department.objects.create(name="Mathematics", code="MATH")
+        foreign_class = ClassSection.objects.create(
+            department=other_department, academic_year=self.year,
+            semester=self.semester, name="BSc Mathematics", section="A",
+        )
+        foreign_subject = Subject.objects.create(
+            department=other_department, semester=self.semester,
+            code="MATH101", name="Algebra",
+        )
+        foreign_teacher_user = User.objects.create_user(
+            email="math-teacher@example.com", full_name="Math Teacher",
+            password="Test-Password-123!",
+        )
+        foreign_teacher = TeacherProfile.objects.create(
+            user=foreign_teacher_user, department=other_department,
+            employee_id="MATH-EMP-1",
+        )
+        foreign_assignment = TeachingAssignment.objects.create(
+            teacher=foreign_teacher, class_section=foreign_class, subject=foreign_subject
+        )
+        foreign_student = Student.objects.create(
+            student_id="MATH-STU-1", class_section=foreign_class,
+            roll_number="01", full_name="Private Student",
+        )
+        foreign_record = AttendanceRecord.objects.create(
+            assignment=foreign_assignment, student=foreign_student,
+            date=date(2026, 9, 15), status="present",
+        )
+        self.client.force_authenticate(self.hod)
+
+        listing = self.client.get(self.url)
+        detail = self.client.get(f"{self.url}{foreign_record.pk}/")
+        update = self.client.patch(
+            f"{self.url}{foreign_record.pk}/", {"status": "late"}, format="json"
+        )
+        create = self.client.post(
+            self.url,
+            {
+                "assignment": foreign_assignment.pk,
+                "student": foreign_student.pk,
+                "date": "2026-09-16",
+                "status": "absent",
+            },
+            format="json",
+        )
+
+        self.assertEqual(listing.data, [])
+        self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(update.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(create.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_shortage_analytics_counts_present_and_late_but_excludes_excused(self):
         for attendance_date, attendance_status in (

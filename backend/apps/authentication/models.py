@@ -16,6 +16,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=255)
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.TEACHER)
+    department = models.ForeignKey(
+        "academics.Department",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="hod_users",
+    )
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)

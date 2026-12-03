@@ -49,7 +49,13 @@ class AttendanceShortageView(APIView):
             assignment__is_active=True,
             assignment__class_section__is_active=True,
         )
-        if not (user.is_superuser or user.role == User.Role.HOD):
+        if user.is_superuser:
+            pass
+        elif user.role == User.Role.HOD:
+            records = records.filter(
+                assignment__class_section__department_id=user.department_id
+            )
+        else:
             records = records.filter(
                 assignment__teacher__user=user, assignment__teacher__is_active=True
             )

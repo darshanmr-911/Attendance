@@ -5,6 +5,8 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.academics.models import Department
+
 from .permissions import IsHOD, IsHODOrTeacher
 
 User = get_user_model()
@@ -32,9 +34,10 @@ class RolePermissionTests(APITestCase):
         teacher = User.objects.create_user(
             email="teacher@example.com", full_name="Teacher", password="Secure-Password-1!"
         )
+        department = Department.objects.create(name="Computer Science", code="CSE")
         hod = User.objects.create_user(
             email="hod@example.com", full_name="HOD", password="Secure-Password-1!",
-            role=User.Role.HOD,
+            role=User.Role.HOD, department=department,
         )
 
         self.assertFalse(permission.has_permission(SimpleNamespace(user=teacher), None))
@@ -42,6 +45,7 @@ class RolePermissionTests(APITestCase):
 
     def test_hod_or_teacher_permission_accepts_both_roles(self):
         permission = IsHODOrTeacher()
+        department = Department.objects.create(name="Computer Science", code="CSE")
         for role in User.Role.values:
             with self.subTest(role=role):
                 user = User.objects.create_user(
@@ -49,8 +53,18 @@ class RolePermissionTests(APITestCase):
                     full_name=role,
                     password="Secure-Password-1!",
                     role=role,
+                    department=department if role == User.Role.HOD else None,
                 )
                 self.assertTrue(permission.has_permission(SimpleNamespace(user=user), None))
+
+    def test_unassigned_hod_is_denied_until_a_department_is_configured(self):
+        permission = IsHODOrTeacher()
+        hod = User.objects.create_user(
+            email="unassigned-hod@example.com", full_name="Unassigned HOD",
+            password="Secure-Password-1!", role=User.Role.HOD,
+        )
+
+        self.assertFalse(permission.has_permission(SimpleNamespace(user=hod), None))
 
 
 class AuthenticationApiTests(APITestCase):

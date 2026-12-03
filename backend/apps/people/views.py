@@ -20,8 +20,10 @@ class TeacherProfileViewSet(ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         queryset = TeacherProfile.objects.select_related("user", "department")
-        if user.is_superuser or user.role == User.Role.HOD:
+        if user.is_superuser:
             return queryset.all()
+        if user.role == User.Role.HOD:
+            return queryset.filter(department_id=user.department_id)
         return queryset.filter(user=user)
 
     def get_permissions(self):
@@ -49,8 +51,12 @@ class StudentViewSet(ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_superuser or user.role == User.Role.HOD:
+        if user.is_superuser:
             queryset = self.queryset
+        elif user.role == User.Role.HOD:
+            queryset = self.queryset.filter(
+                class_section__department_id=user.department_id
+            )
         elif user.role == User.Role.TEACHER:
             queryset = self.queryset.filter(
                 class_section__teaching_assignments__teacher__user=user,
@@ -90,8 +96,12 @@ class StudentSubjectEnrollmentViewSet(ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         queryset = StudentSubjectEnrollment.objects.select_related("student__class_section", "subject")
-        if user.is_superuser or user.role == User.Role.HOD:
+        if user.is_superuser:
             return queryset
+        if user.role == User.Role.HOD:
+            return queryset.filter(
+                student__class_section__department_id=user.department_id
+            )
         if user.role == User.Role.TEACHER:
             return queryset.filter(
                 is_active=True, student__is_active=True,

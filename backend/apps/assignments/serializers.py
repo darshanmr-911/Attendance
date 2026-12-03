@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.authentication.models import User
+
 from .models import TeachingAssignment
 
 
@@ -18,6 +20,12 @@ class TeachingAssignmentSerializer(serializers.ModelSerializer):
         )
         subject = attrs.get("subject", getattr(self.instance, "subject", None))
         errors = {}
+        request = self.context.get("request")
+        if request and request.user.role == User.Role.HOD:
+            if class_section and class_section.department_id != request.user.department_id:
+                errors["class_section"] = "You can manage assignments only in your department."
+            if teacher and teacher.department_id != request.user.department_id:
+                errors["teacher"] = "You can manage assignments only in your department."
 
         is_active = attrs.get("is_active", getattr(self.instance, "is_active", True))
         if teacher and is_active and not teacher.is_active:

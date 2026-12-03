@@ -14,6 +14,7 @@ User = get_user_model()
 
 class PeopleManagementApiTests(APITestCase):
     def setUp(self):
+        self.department = Department.objects.create(name="Computer Science", code="CSE")
         self.teacher = User.objects.create_user(
             email="teacher@example.com", full_name="Teacher", password="Test-Password-123!"
         )
@@ -22,10 +23,10 @@ class PeopleManagementApiTests(APITestCase):
             full_name="HOD",
             password="Test-Password-123!",
             role=User.Role.HOD,
+            department=self.department,
         )
-        self.department = Department.objects.create(name="Computer Science", code="CSE")
 
-    def create_class_section(self):
+    def create_class_section(self, department=None):
         year = AcademicYear.objects.create(
             name="2026-27",
             start_date=date(2026, 6, 1),
@@ -39,7 +40,7 @@ class PeopleManagementApiTests(APITestCase):
             end_date=date(2026, 11, 30),
         )
         return ClassSection.objects.create(
-            department=self.department,
+            department=department or self.department,
             academic_year=year,
             semester=semester,
             name="BSc Computer Science",
@@ -155,6 +156,30 @@ class PeopleManagementApiTests(APITestCase):
         list_response = self.client.get("/api/v1/people/students/")
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(list_response.data, [])
+
+    def test_hod_cannot_read_or_create_students_in_another_department(self):
+        other_department = Department.objects.create(name="Mathematics", code="MATH")
+        foreign_class = self.create_class_section(department=other_department)
+        foreign_student = Student.objects.create(
+            student_id="MATH-2001", class_section=foreign_class,
+            roll_number="01", full_name="Private Student",
+        )
+        self.client.force_authenticate(self.hod)
+
+        listing = self.client.get("/api/v1/people/students/")
+        detail = self.client.get(f"/api/v1/people/students/{foreign_student.pk}/")
+        create = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": "MATH-2002", "class_section": foreign_class.pk,
+                "roll_number": "02", "full_name": "Unauthorized Student",
+            },
+            format="json",
+        )
+
+        self.assertEqual(listing.data, [])
+        self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(create.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_student_roll_number_is_unique_within_a_class(self):
         class_section = self.create_class_section()

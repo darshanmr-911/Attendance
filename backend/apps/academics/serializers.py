@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.authentication.models import User
+
 from .models import AcademicYear, ClassSection, Department, Semester, Subject
 
 
@@ -88,6 +90,14 @@ class ClassSectionSerializer(serializers.ModelSerializer):
         )
         semester = attrs.get("semester", getattr(self.instance, "semester", None))
         errors = {}
+        request = self.context.get("request")
+        if (
+            request
+            and request.user.role == User.Role.HOD
+            and department
+            and department.pk != request.user.department_id
+        ):
+            errors["department"] = "You can manage classes only in your department."
         if semester and academic_year and semester.academic_year_id != academic_year.pk:
             errors["semester"] = "Semester must belong to the selected academic year."
         if all((department, academic_year, semester)):
@@ -124,6 +134,14 @@ class SubjectSerializer(serializers.ModelSerializer):
         code = attrs.get("code", getattr(self.instance, "code", None))
         name = attrs.get("name", getattr(self.instance, "name", None))
         errors = {}
+        request = self.context.get("request")
+        if (
+            request
+            and request.user.role == User.Role.HOD
+            and department
+            and department.pk != request.user.department_id
+        ):
+            errors["department"] = "You can manage subjects only in your department."
         if department and code:
             same_code = Subject.objects.filter(department=department, code=code)
             if self.instance:

@@ -36,23 +36,27 @@ class _MockAdapter implements HttpClientAdapter {
 }
 
 void main() {
-  testWidgets('HOD can create a department and code is normalized', (
+  testWidgets('HOD can edit their department but cannot create departments', (
     tester,
   ) async {
-    Map<String, dynamic>? createdDepartment;
+    Map<String, dynamic> department = {
+      'id': 1,
+      'name': 'Computer Science',
+      'code': 'CSE',
+      'description': 'Original description',
+      'is_active': true,
+    };
+    Map<String, dynamic>? updatedDepartment;
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
     dio.httpClientAdapter = _MockAdapter((options) {
-      if (options.path == '/academics/departments/' &&
-          options.method == 'POST') {
-        createdDepartment = options.data as Map<String, dynamic>;
-        return {'id': 1, ...createdDepartment!};
+      if (options.path == '/academics/departments/1/' &&
+          options.method == 'PATCH') {
+        updatedDepartment = options.data as Map<String, dynamic>;
+        department = {...department, ...updatedDepartment!};
+        return department;
       }
       if (options.path == '/academics/departments/') {
-        return createdDepartment == null
-            ? <Object>[]
-            : [
-                {'id': 1, ...createdDepartment!},
-              ];
+        return [department];
       }
       throw StateError('Unexpected route: ${options.path}');
     });
@@ -75,23 +79,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('department-add')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('department-add')));
+    expect(find.byKey(const Key('department-add')), findsNothing);
+    await tester.tap(find.byKey(const Key('department-1')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'Computer Science',
-    );
-    await tester.enterText(find.byType(TextFormField).at(1), 'cse');
-    await tester.enterText(
       find.byType(TextFormField).at(2),
-      'Computing department',
+      'Updated computing department',
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(createdDepartment?['code'], 'CSE');
-    expect(createdDepartment?['description'], 'Computing department');
+    expect(updatedDepartment?['description'], 'Updated computing department');
+    expect(updatedDepartment?['name'], 'Computer Science');
+    expect(updatedDepartment?['code'], 'CSE');
     expect(find.text('Computer Science'), findsOneWidget);
   });
 

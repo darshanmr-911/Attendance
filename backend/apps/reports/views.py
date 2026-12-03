@@ -42,7 +42,13 @@ class AttendanceReportView(APIView):
             "assignment__teacher__user",
         )
         user = request.user
-        if not (user.is_superuser or user.role == User.Role.HOD):
+        if user.is_superuser:
+            pass
+        elif user.role == User.Role.HOD:
+            queryset = queryset.filter(
+                assignment__class_section__department_id=user.department_id
+            )
+        else:
             queryset = queryset.filter(
                 assignment__teacher__user=user,
                 assignment__teacher__is_active=True,

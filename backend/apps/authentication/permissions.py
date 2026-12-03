@@ -3,6 +3,16 @@ from rest_framework.permissions import BasePermission
 from .models import User
 
 
+class IsSuperUser(BasePermission):
+    """Allow only authenticated Django superusers."""
+
+    message = "Only a platform administrator can create departments."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and user.is_superuser)
+
+
 class IsHOD(BasePermission):
     """Allow only authenticated HODs and Django superusers."""
 
@@ -13,7 +23,10 @@ class IsHOD(BasePermission):
         return bool(
             user
             and user.is_authenticated
-            and (user.is_superuser or user.role == User.Role.HOD)
+            and (
+                user.is_superuser
+                or (user.role == User.Role.HOD and user.department_id is not None)
+            )
         )
 
 
@@ -29,6 +42,7 @@ class IsHODOrTeacher(BasePermission):
             and user.is_authenticated
             and (
                 user.is_superuser
-                or user.role in (User.Role.HOD, User.Role.TEACHER)
+                or user.role == User.Role.TEACHER
+                or (user.role == User.Role.HOD and user.department_id is not None)
             )
         )

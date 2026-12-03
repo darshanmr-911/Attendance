@@ -11,7 +11,7 @@ class UserAdmin(DjangoUserAdmin):
     search_fields = ("email", "full_name")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal info", {"fields": ("full_name", "role")}),
+        ("Personal info", {"fields": ("full_name", "role", "department")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined", "updated_at")}),
     )
@@ -20,7 +20,7 @@ class UserAdmin(DjangoUserAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "full_name", "role", "password1", "password2", "is_staff", "is_active"),
+                "fields": ("email", "full_name", "role", "department", "password1", "password2", "is_staff", "is_active"),
             },
         ),
     )

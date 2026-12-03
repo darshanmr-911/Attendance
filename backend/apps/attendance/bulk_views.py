@@ -18,7 +18,7 @@ class AttendanceBatchView(APIView):
 
     def post(self, request, *args, **kwargs):
         user = request.user
-        if not (user.is_superuser or user.role == User.Role.HOD):
+        if not user.is_superuser:
             assignment_id = request.data.get("assignment")
             try:
                 assignment = TeachingAssignment.objects.select_related("teacher__user").get(
@@ -26,7 +26,11 @@ class AttendanceBatchView(APIView):
                 )
             except (TypeError, ValueError, TeachingAssignment.DoesNotExist):
                 assignment = None
-            if assignment and (
+            if assignment and user.role == User.Role.HOD and (
+                assignment.class_section.department_id != user.department_id
+            ):
+                raise PermissionDenied("HODs can mark attendance only in their department.")
+            if assignment and user.role == User.Role.TEACHER and (
                 assignment.teacher.user_id != user.pk or not assignment.teacher.is_active
             ):
                 raise PermissionDenied(
@@ -36,7 +40,9 @@ class AttendanceBatchView(APIView):
         serializer = AttendanceBatchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         assignment = serializer.validated_data["assignment"]
-        if not (user.is_superuser or user.role == User.Role.HOD):
+        if user.role == User.Role.HOD and assignment.class_section.department_id != user.department_id:
+            raise PermissionDenied("HODs can mark attendance only in their department.")
+        if user.role == User.Role.TEACHER:
             if assignment.teacher.user_id != user.pk or not assignment.teacher.is_active:
                 raise PermissionDenied("Teachers can only mark attendance for their own active assignments.")
 

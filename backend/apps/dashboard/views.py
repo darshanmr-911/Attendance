@@ -24,15 +24,35 @@ class DashboardSummaryView(APIView):
         assignments = TeachingAssignment.objects.filter(
             is_active=True, teacher__is_active=True, class_section__is_active=True
         )
-        if not is_hod:
+        if user.is_superuser:
+            pass
+        elif user.role == User.Role.HOD:
+            assignments = assignments.filter(class_section__department_id=user.department_id)
+        else:
             assignments = assignments.filter(teacher__user=user)
 
-        if is_hod:
+        if user.is_superuser:
             student_count = Student.objects.filter(is_active=True).count()
             teacher_count = TeacherProfile.objects.filter(is_active=True).count()
             class_count = ClassSection.objects.filter(is_active=True).count()
             subject_count = Subject.objects.filter(is_active=True).count()
             department_count = Department.objects.filter(is_active=True).count()
+        elif user.role == User.Role.HOD:
+            student_count = Student.objects.filter(
+                is_active=True, class_section__department_id=user.department_id
+            ).count()
+            teacher_count = TeacherProfile.objects.filter(
+                is_active=True, department_id=user.department_id
+            ).count()
+            class_count = ClassSection.objects.filter(
+                is_active=True, department_id=user.department_id
+            ).count()
+            subject_count = Subject.objects.filter(
+                is_active=True, department_id=user.department_id
+            ).count()
+            department_count = Department.objects.filter(
+                pk=user.department_id, is_active=True
+            ).count()
         else:
             student_count = StudentSubjectEnrollment.objects.filter(
                 is_active=True,

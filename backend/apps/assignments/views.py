@@ -16,8 +16,10 @@ class TeachingAssignmentViewSet(ModelViewSet):
         queryset = TeachingAssignment.objects.select_related(
             "teacher__user", "teacher__department", "class_section", "subject"
         )
-        if user.is_superuser or user.role == User.Role.HOD:
+        if user.is_superuser:
             return queryset.all()
+        if user.role == User.Role.HOD:
+            return queryset.filter(class_section__department_id=user.department_id)
         return queryset.filter(
             teacher__user=user, teacher__is_active=True, is_active=True
         )

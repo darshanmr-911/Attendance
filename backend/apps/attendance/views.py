@@ -20,13 +20,17 @@ class AttendanceRecordViewSet(ModelViewSet):
 
     def _check_assignment_access(self, assignment_id):
         user = self.request.user
-        if user.is_superuser or user.role == User.Role.HOD:
+        if user.is_superuser:
             return
         try:
             assignment = TeachingAssignment.objects.select_related("teacher__user").get(
                 pk=assignment_id
             )
         except (TypeError, ValueError, TeachingAssignment.DoesNotExist):
+            return
+        if user.role == User.Role.HOD:
+            if assignment.class_section.department_id != user.department_id:
+                raise PermissionDenied("HODs can manage attendance only in their department.")
             return
         if assignment.teacher.user_id != user.pk or not assignment.teacher.is_active:
             raise PermissionDenied(
@@ -48,8 +52,12 @@ class AttendanceRecordViewSet(ModelViewSet):
         queryset = AttendanceRecord.objects.select_related(
             "assignment__teacher__user", "assignment__class_section", "assignment__subject", "student"
         )
-        if user.is_superuser or user.role == User.Role.HOD:
+        if user.is_superuser:
             return queryset
+        if user.role == User.Role.HOD:
+            return queryset.filter(
+                assignment__class_section__department_id=user.department_id
+            )
         if user.role == User.Role.TEACHER:
             return queryset.filter(
                 assignment__teacher__user=user,
@@ -115,10 +123,18 @@ class AttendanceAuditView(APIView):
         events = AttendanceAuditEvent.objects.select_related(
             "actor", "assignment__teacher__user", "assignment__class_section", "assignment__subject"
         )
-        if not (request.user.is_superuser or request.user.role == User.Role.HOD):
+        if request.user.is_superuser:
+            pass
+        elif request.user.role == User.Role.HOD:
+            events = events.filter(
+                assignment__class_section__department_id=request.user.department_id
+            )
+        else:
             events = events.filter(actor=request.user)
         assignment_id = request.query_params.get("assignment")
         if assignment_id:
+            if not assignment_id.isdigit() or int(assignment_id) < 1:
+                raise ValidationError({"assignment": "Enter a valid integer ID."})
             events = events.filter(assignment_id=assignment_id)
         action = request.query_params.get("action")
         if action:

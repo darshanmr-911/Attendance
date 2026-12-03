@@ -40,6 +40,17 @@ class TeacherProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"password": "A password is required for a new teacher account."}
             )
+        request = self.context.get("request")
+        department = attrs.get("department", getattr(self.instance, "department", None))
+        if (
+            request
+            and request.user.role == User.Role.HOD
+            and department
+            and department.pk != request.user.department_id
+        ):
+            raise serializers.ValidationError(
+                {"department": "You can manage teachers only in your department."}
+            )
         return attrs
 
     def to_representation(self, instance):
@@ -103,6 +114,16 @@ class StudentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"roll_number": "This roll number is already used in the class."}
                 )
+        request = self.context.get("request")
+        if (
+            request
+            and request.user.role == User.Role.HOD
+            and class_section
+            and class_section.department_id != request.user.department_id
+        ):
+            raise serializers.ValidationError(
+                {"class_section": "You can manage students only in your department."}
+            )
         return attrs
 
 
@@ -125,6 +146,13 @@ class StudentSubjectEnrollmentSerializer(serializers.ModelSerializer):
         is_active = attrs.get("is_active", getattr(self.instance, "is_active", True))
         errors = {}
         if student and subject:
+            request = self.context.get("request")
+            if (
+                request
+                and request.user.role == User.Role.HOD
+                and student.class_section.department_id != request.user.department_id
+            ):
+                errors["student"] = "You can manage enrollments only in your department."
             if student.class_section.department_id != subject.department_id:
                 errors["subject"] = "Student and subject must belong to the same department."
             elif student.class_section.semester_id != subject.semester_id:

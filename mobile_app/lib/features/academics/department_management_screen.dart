@@ -24,14 +24,6 @@ class _DepartmentManagementScreenState
         : const AsyncValue<List<ManagedDepartment>>.loading();
     return Scaffold(
       appBar: AppBar(title: const Text('Departments')),
-      floatingActionButton: profile.asData?.value.role == 'hod'
-          ? FloatingActionButton.extended(
-              key: const Key('department-add'),
-              onPressed: _createDepartment,
-              icon: const Icon(Icons.add_business_outlined),
-              label: const Text('Add department'),
-            )
-          : null,
       body: profile.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) =>
@@ -118,8 +110,6 @@ class _DepartmentManagementScreenState
     );
   }
 
-  Future<void> _createDepartment() async => _showDepartmentForm();
-
   Future<void> _editDepartment(ManagedDepartment department) async =>
       _showDepartmentForm(department: department);
 
@@ -130,11 +120,7 @@ class _DepartmentManagementScreenState
         department: department,
         onSave: (value) async {
           final repository = ref.read(departmentRepositoryProvider);
-          if (department == null) {
-            await repository.createDepartment(value);
-          } else {
-            await repository.updateDepartment(value);
-          }
+          await repository.updateDepartment(value);
         },
       ),
     );
@@ -179,7 +165,7 @@ class _DepartmentFormDialogState extends State<_DepartmentFormDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(
-      widget.department == null ? 'Add department' : 'Edit department',
+      'Edit department',
     ),
     content: Form(
       key: _formKey,

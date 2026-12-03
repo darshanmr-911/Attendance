@@ -28,8 +28,10 @@ def _export_content(response, export):
 
 class AttendanceReportApiTests(APITestCase):
     def setUp(self):
+        self.department = Department.objects.create(name="Computer Science", code="CSE")
         self.hod = User.objects.create_user(
-            email="hod@example.com", full_name="HOD", password="Test-Password-123!", role=User.Role.HOD
+            email="hod@example.com", full_name="HOD", password="Test-Password-123!",
+            role=User.Role.HOD, department=self.department,
         )
         self.teacher_user = User.objects.create_user(
             email="teacher@example.com", full_name="Teacher", password="Test-Password-123!"
@@ -37,7 +39,6 @@ class AttendanceReportApiTests(APITestCase):
         self.other_user = User.objects.create_user(
             email="other@example.com", full_name="Other Teacher", password="Test-Password-123!"
         )
-        self.department = Department.objects.create(name="Computer Science", code="CSE")
         self.year = AcademicYear.objects.create(
             name="2026-27", start_date=date(2026, 6, 1), end_date=date(2027, 5, 31)
         )
@@ -121,7 +122,7 @@ class AttendanceReportApiTests(APITestCase):
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertEqual(response.data["count"], expected_count)
 
-    def test_hod_can_export_college_wide_records_in_each_file_format(self):
+    def test_hod_can_export_department_records_in_each_file_format(self):
         self.client.force_authenticate(self.hod)
         for export in ("csv", "xlsx", "pdf"):
             with self.subTest(export=export):
@@ -129,6 +130,48 @@ class AttendanceReportApiTests(APITestCase):
                 content = _export_content(response, export)
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertIn(b"2026-09-16", content)
+
+    def test_hod_exports_never_include_another_departments_records(self):
+        other_department = Department.objects.create(name="Mathematics", code="MATH")
+        foreign_class = ClassSection.objects.create(
+            department=other_department, academic_year=self.year,
+            semester=self.semester, name="BSc Mathematics", section="A",
+        )
+        foreign_subject = Subject.objects.create(
+            department=other_department, semester=self.semester,
+            code="MATH101", name="Algebra",
+        )
+        foreign_user = User.objects.create_user(
+            email="math-teacher@example.com", full_name="Math Teacher",
+            password="Test-Password-123!",
+        )
+        foreign_teacher = TeacherProfile.objects.create(
+            user=foreign_user, department=other_department, employee_id="MATH-1001"
+        )
+        foreign_assignment = TeachingAssignment.objects.create(
+            teacher=foreign_teacher, class_section=foreign_class, subject=foreign_subject
+        )
+        foreign_student = Student.objects.create(
+            student_id="PRIVATE-MATH-1", class_section=foreign_class,
+            roll_number="01", full_name="Private Mathematics Student",
+        )
+        AttendanceRecord.objects.create(
+            assignment=foreign_assignment, student=foreign_student,
+            date=date(2026, 9, 17), status="absent",
+        )
+        self.client.force_authenticate(self.hod)
+
+        for export in ("json", "csv", "xlsx", "pdf"):
+            with self.subTest(export=export):
+                response = self.client.get(self.url, {"export": export})
+                content = (
+                    str(response.data)
+                    if export == "json"
+                    else _export_content(response, export).decode("latin1")
+                )
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertNotIn("PRIVATE-MATH-1", content)
+                self.assertNotIn("Private Mathematics Student", content)
 
     def test_filters_support_assignment_status_and_date_range(self):
         self.client.force_authenticate(self.teacher_user)

@@ -1,7 +1,8 @@
 from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ModelViewSet
 
-from apps.authentication.permissions import IsHOD, IsHODOrTeacher
+from apps.authentication.models import User
+from apps.authentication.permissions import IsHOD, IsHODOrTeacher, IsSuperUser
 
 from .models import AcademicYear, ClassSection, Department, Semester, Subject
 from .serializers import (
@@ -25,6 +26,25 @@ class HODManagedViewSet(ModelViewSet):
 class DepartmentViewSet(HODManagedViewSet):
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
+
+    def get_permissions(self):
+        if self.action == "create":
+            permission_classes = (IsSuperUser,)
+        elif self.action in {"update", "partial_update", "destroy"}:
+            permission_classes = (IsHOD,)
+        else:
+            permission_classes = (IsHODOrTeacher,)
+        return [permission() for permission in permission_classes]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_superuser:
+            return self.queryset
+        if user.role == User.Role.HOD:
+            return self.queryset.filter(pk=user.department_id)
+        if user.role == User.Role.TEACHER:
+            return self.queryset.filter(teachers__user=user)
+        return self.queryset.none()
 
 
 class AcademicYearViewSet(HODManagedViewSet):
@@ -51,8 +71,36 @@ class ClassSectionViewSet(HODManagedViewSet):
     serializer_class = ClassSectionSerializer
     filterset_fields = ("department", "academic_year", "semester", "is_active")
 
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_superuser:
+            return self.queryset
+        if user.role == User.Role.HOD:
+            return self.queryset.filter(department_id=user.department_id)
+        if user.role == User.Role.TEACHER:
+            return self.queryset.filter(
+                teaching_assignments__teacher__user=user,
+                teaching_assignments__teacher__is_active=True,
+                teaching_assignments__is_active=True,
+            ).distinct()
+        return self.queryset.none()
+
 
 class SubjectViewSet(HODManagedViewSet):
     queryset = Subject.objects.select_related("department", "semester").all()
     serializer_class = SubjectSerializer
     filterset_fields = ("department", "semester", "is_active")
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_superuser:
+            return self.queryset
+        if user.role == User.Role.HOD:
+            return self.queryset.filter(department_id=user.department_id)
+        if user.role == User.Role.TEACHER:
+            return self.queryset.filter(
+                teaching_assignments__teacher__user=user,
+                teaching_assignments__teacher__is_active=True,
+                teaching_assignments__is_active=True,
+            ).distinct()
+        return self.queryset.none()
