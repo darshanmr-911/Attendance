@@ -130,7 +130,7 @@ class PeopleManagementApiTests(APITestCase):
         self.assertEqual(duplicate_email.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(missing_password.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_hod_can_create_student_and_teacher_cannot_read_student_records(self):
+    def test_hod_can_create_student_and_unassigned_teacher_sees_no_student_records(self):
         class_section = self.create_class_section()
         self.client.force_authenticate(self.hod)
 
@@ -152,7 +152,8 @@ class PeopleManagementApiTests(APITestCase):
 
         self.client.force_authenticate(self.teacher)
         list_response = self.client.get("/api/v1/people/students/")
-        self.assertEqual(list_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_response.data, [])
 
     def test_student_roll_number_is_unique_within_a_class(self):
         class_section = self.create_class_section()

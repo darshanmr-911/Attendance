@@ -96,10 +96,17 @@ academic year with semesters cannot be deleted until its semesters are removed.
 
 People endpoints require authentication and HOD access for writes. HODs can
 manage `/api/v1/people/students/` records, including student and guardian contact
-fields. Student records are not available to teachers until class assignments
-provide a safe scope. HODs can create teacher accounts and profiles at
-`/api/v1/people/teachers/`; the submitted password is write-only. A teacher can
-read only their own profile, while HODs can list and manage all teacher profiles.
+fields. Teachers can see roster fields only for students in classes they teach;
+guardian and contact fields remain HOD-only. HODs can create teacher accounts
+and profiles at `/api/v1/people/teachers/`; the submitted password is write-only.
+A teacher can read only their own profile, while HODs can list and manage all
+teacher profiles.
+
+HODs manage teaching assignments at `/api/v1/assignments/teaching/`. Each class
+and subject pair can have only one active teacher assignment. Teachers can list
+and view only their own active assignments. A teacher can read a roster only for
+a class with an active assignment; roster responses omit guardian and contact
+fields. HODs retain full student record access.
 
 ## API schema
 

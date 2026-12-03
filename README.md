@@ -1,6 +1,6 @@
 # AttendAlert
 
-AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, HOD/teacher roles, academic setup, and HOD-managed student and teacher APIs. Attendance workflows, assignments, SMS delivery, and reporting are still in progress.
+AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, HOD/teacher roles, academic setup, student and teacher APIs, and teacher-scoped class rosters. Attendance workflows, SMS delivery, and reporting are still in progress.
 
 ## Technology
 
@@ -14,7 +14,10 @@ AttendAlert/
 ├── backend/
 │   ├── apps/
 │   │   ├── authentication/
-│   │   └── health/
+│   │   ├── academics/
+│   │   ├── assignments/
+│   │   ├── health/
+│   │   └── people/
 │   ├── config/
 │   │   └── settings/
 │   ├── manage.py
@@ -42,6 +45,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - HOD and teacher role permissions
 - Department, academic year, semester, class/section, and subject management APIs
 - HOD-managed student records and teacher account/profile management
+- HOD-managed teaching assignments with teacher-scoped class rosters
 - Flutter login form, secure token storage, API error display, and authenticated dashboard shell
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. Do not use the application with real student data until the remaining access controls, attendance workflows, and deployment safeguards are complete.

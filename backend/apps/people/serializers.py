@@ -104,3 +104,10 @@ class StudentSerializer(serializers.ModelSerializer):
                     {"roll_number": "This roll number is already used in the class."}
                 )
         return attrs
+
+
+class TeacherStudentRosterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Student
+        fields = ("id", "student_id", "class_section", "roll_number", "full_name", "is_active")
+        read_only_fields = fields
