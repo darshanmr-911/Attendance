@@ -82,6 +82,34 @@ class _AttendanceReportsScreenState
     }
   }
 
+  Future<void> _shareExport(String format) async {
+    setState(() {
+      _exporting = true;
+      _error = null;
+    });
+    try {
+      final file = await ref
+          .read(attendanceReportRepositoryProvider)
+          .getFileExport(
+            format: format,
+            dateFrom: _dateFrom,
+            dateTo: _dateTo,
+          );
+      await ref.read(reportFileSharerProvider).share(file);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('Opened the share sheet for ${format.toUpperCase()} export.')),
+        );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   Future<void> _chooseDate({required bool start}) async {
     final now = DateTime.now();
     final selected = start ? _dateFrom : _dateTo;
@@ -174,6 +202,17 @@ class _AttendanceReportsScreenState
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.copy_all_outlined),
+            ),
+            PopupMenuButton<String>(
+              key: const Key('report-export-menu'),
+              tooltip: 'Share report file',
+              enabled: !_exporting && !_loading,
+              onSelected: _shareExport,
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'xlsx', child: Text('Share XLSX')),
+                PopupMenuItem(value: 'pdf', child: Text('Share PDF')),
+              ],
+              icon: const Icon(Icons.ios_share_outlined),
             ),
           ],
         ),

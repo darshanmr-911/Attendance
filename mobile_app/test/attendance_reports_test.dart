@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:attend_alert/core/network/api_client.dart';
+import 'package:attend_alert/features/reports/data/attendance_report_repository.dart';
 import 'package:attend_alert/features/reports/presentation/attendance_reports_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -39,11 +40,18 @@ class _ReportsAdapter implements HttpClientAdapter {
       });
     }
     expect(options.path, '/reports/attendance/');
-    expect(options.queryParameters['export'], 'csv');
+    final format = options.queryParameters['export'];
+    if (format == 'csv') {
+      return ResponseBody.fromBytes(
+        utf8.encode('date,student_id,status\n2026-09-15,STU-1,present\n'),
+        200,
+        headers: {Headers.contentTypeHeader: ['text/csv; charset=utf-8']},
+      );
+    }
     return ResponseBody.fromBytes(
-      utf8.encode('date,student_id,status\n2026-09-15,STU-1,present\n'),
+      format == 'pdf' ? [37, 80, 68, 70] : [80, 75, 3, 4],
       200,
-      headers: {Headers.contentTypeHeader: ['text/csv; charset=utf-8']},
+      headers: {Headers.contentTypeHeader: ['application/octet-stream']},
     );
   }
 
@@ -54,11 +62,21 @@ class _ReportsAdapter implements HttpClientAdapter {
   );
 }
 
+class _FakeReportFileSharer implements ReportFileSharer {
+  ReportExportFile? sharedFile;
+
+  @override
+  Future<void> share(ReportExportFile file) async {
+    sharedFile = file;
+  }
+}
+
 void main() {
-  testWidgets('runs a grouped report and copies its filtered CSV export', (
+  testWidgets('runs a report, copies CSV, and shares PDF and XLSX exports', (
     tester,
   ) async {
     final adapter = _ReportsAdapter();
+    final fileSharer = _FakeReportFileSharer();
     final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:8000/api/v1'))
       ..httpClientAdapter = adapter;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -66,7 +84,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [apiClientProvider.overrideWith((ref) => dio)],
+        overrides: [
+          apiClientProvider.overrideWith((ref) => dio),
+          reportFileSharerProvider.overrideWith((ref) => fileSharer),
+        ],
         child: const MaterialApp(home: AttendanceReportsScreen()),
       ),
     );
@@ -84,5 +105,30 @@ void main() {
 
     expect(adapter.requests.last.path, '/reports/attendance/');
     expect(find.text('Filtered CSV copied to clipboard.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('report-export-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share PDF'));
+    await tester.pumpAndSettle();
+
+    expect(adapter.requests.last.queryParameters['export'], 'pdf');
+    expect(fileSharer.sharedFile?.fileName, 'attendalert-attendance.pdf');
+    expect(fileSharer.sharedFile?.mimeType, 'application/pdf');
+    expect(fileSharer.sharedFile?.bytes, [37, 80, 68, 70]);
+    expect(find.text('Opened the share sheet for PDF export.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('report-export-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share XLSX'));
+    await tester.pumpAndSettle();
+
+    expect(adapter.requests.last.queryParameters['export'], 'xlsx');
+    expect(fileSharer.sharedFile?.fileName, 'attendalert-attendance.xlsx');
+    expect(
+      fileSharer.sharedFile?.mimeType,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    expect(fileSharer.sharedFile?.bytes, [80, 75, 3, 4]);
+    expect(find.text('Opened the share sheet for XLSX export.'), findsOneWidget);
   });
 }
