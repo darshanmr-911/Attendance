@@ -1,6 +1,6 @@
 # AttendAlert
 
-AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, HOD/teacher roles, academic setup, student and teacher APIs, and teacher-scoped class rosters. Attendance workflows, SMS delivery, and reporting are still in progress.
+AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, HOD/teacher roles, academic setup, student and teacher APIs, teacher-scoped class rosters, and attendance entry and shortage APIs. Flutter attendance screens, SMS delivery, and exports are still in progress.
 
 ## Technology
 
@@ -16,6 +16,7 @@ AttendAlert/
 │   │   ├── authentication/
 │   │   ├── academics/
 │   │   ├── assignments/
+│   │   ├── attendance/
 │   │   ├── health/
 │   │   └── people/
 │   ├── config/
@@ -46,6 +47,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Department, academic year, semester, class/section, and subject management APIs
 - HOD-managed student records and teacher account/profile management
 - HOD-managed teaching assignments with teacher-scoped class rosters
-- Flutter login form, secure token storage, API error display, and authenticated dashboard shell
+- Daily and atomic bulk attendance APIs with teacher scoping and shortage analytics
+- Flutter login form, secure token storage, API error display, and authenticated dashboard health status
 
-See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. Do not use the application with real student data until the remaining access controls, attendance workflows, and deployment safeguards are complete.
+See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. Production use still requires the remaining department-scope controls, delivery/export features, and deployment safeguards.

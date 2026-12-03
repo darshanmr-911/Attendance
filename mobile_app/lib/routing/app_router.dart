@@ -1,0 +1,30 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../features/authentication/application/auth_controller.dart';
+import '../features/authentication/presentation/login_screen.dart';
+import '../features/dashboard/dashboard_screen.dart';
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final authState = ref.watch(authControllerProvider);
+  final router = GoRouter(
+    initialLocation: '/login',
+    redirect: (context, state) {
+      if (authState.isLoading) return null;
+      final authenticated = authState.asData?.value ?? false;
+      final isLogin = state.matchedLocation == '/login';
+      if (!authenticated && !isLogin) return '/login';
+      if (authenticated && isLogin) return '/dashboard';
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/dashboard',
+        builder: (context, state) => const DashboardScreen(),
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});

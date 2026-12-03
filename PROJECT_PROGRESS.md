@@ -8,7 +8,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - [x] Django project settings, SQLite development support, PostgreSQL configuration, health endpoint, OpenAPI routes.
 - [x] Custom UUID user model and email/password JWT login, refresh, logout, and profile endpoints.
-- [x] Flutter authentication flow, secure token storage, API client, and authenticated dashboard shell are present in the nested mobile checkout.
+- [x] Track the Flutter project directly in the Attendance repository and restore analyzer/test health for the authenticated dashboard.
 - [x] Initial backend API, architecture, and setup documentation.
 - [x] Restore backend source and docs to the Attendance root and remove the tracked environment file from the current tree.
 - [x] Add HOD/teacher roles, profile role output, and reusable backend permission classes.
@@ -19,10 +19,10 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add teacher-scoped daily attendance entry, status validation, semester date bounds, and duplicate prevention.
 - [x] Add attendance percentage and configurable shortage analytics scoped to teacher assignments.
 - [x] Add atomic bulk attendance entry for an assigned class session.
+- [x] Replace the nested Flutter gitlink with regular source files in the Attendance repository.
 
 ## Remaining work
 
-- [ ] Resolve repository layout: `mobile_app/` is a nested Git repository with a different origin and divergent history; root tracks only its gitlink and has no `.gitmodules` mapping. Keep all published work in `Attendance`.
 - [ ] Public dashboard with aggregate-only statistics, recent activity, and notification counts; make no private records public.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
 - [ ] Student/subject enrollment and attendance audit history beyond current record updates.
@@ -38,18 +38,18 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after attendance changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after attendance changes.
 - Django `manage.py test`: 53 tests passed, including attendance entry, bulk validation, analytics, access scoping, date/class validation, and duplicate prevention.
-- Flutter checks and platform builds: not run in this session.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 6 tests passed. Android/iOS/macOS builds were not run.
 - SMS delivery and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
 
 ## Known repository and security issues
 
 - An earlier commit tracked `backend/.env`. The current recovery removes it from the tracked tree and restores `.env.example`; treat any credentials from the historical file as exposed and rotate them.
-- The nested Flutter repository currently points to `darshanmr-911/AttendAlert`, not the required `darshanmr-911/Attendance` repository. Its changes must not be pushed from that nested repository.
+- The previous nested Flutter Git metadata was preserved locally at `/private/tmp/attendalert-mobile-git-backup`; no commits or pushes were made from that repository.
 
 ## Next task
 
-Integrate the backend attendance entry and shortage APIs into Flutter.
+Build Flutter attendance entry and shortage review screens against the existing backend APIs.
 
 ## Latest published commit
 
-`584fc33 feat: add attendance shortage analytics` — pushed to `origin/main`.
+`b957c15 feat: add atomic bulk attendance entry` — pushed to `origin/main`.

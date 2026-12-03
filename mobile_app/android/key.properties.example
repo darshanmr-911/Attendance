@@ -1,0 +1,4 @@
+storePassword=replace-with-keystore-password
+keyPassword=replace-with-key-password
+keyAlias=attendalert
+storeFile=/absolute/path/to/attendalert-upload-key.jks
