@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../attendance/data/attendance_repository.dart';
 import '../authentication/application/auth_controller.dart';
 import 'dashboard_controller.dart';
+import 'dashboard_summary_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -22,6 +23,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final assignments = ref.watch(teachingAssignmentsProvider);
     final health = ref.watch(backendHealthProvider);
+    final summary = ref.watch(dashboardSummaryProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
@@ -50,7 +52,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
         data: (items) {
           if (items.isEmpty) {
-            return _EmptyAssignments(health: health);
+            return _EmptyAssignments(health: health, summary: summary);
           }
           final selectedId = items.any((item) => item.id == _assignmentId)
               ? _assignmentId!
@@ -68,6 +70,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             padding: const EdgeInsets.all(20),
             children: [
               _HealthBanner(health: health),
+              const SizedBox(height: 16),
+              DashboardSummaryCard(summary: summary),
               const SizedBox(height: 20),
               Text('Mark attendance', style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 12),
@@ -307,15 +311,18 @@ class _LoadError extends StatelessWidget {
 }
 
 class _EmptyAssignments extends StatelessWidget {
-  const _EmptyAssignments({required this.health});
+  const _EmptyAssignments({required this.health, required this.summary});
 
   final AsyncValue<BackendHealth> health;
+  final AsyncValue<DashboardSummary> summary;
 
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(24),
     children: [
       _HealthBanner(health: health),
+      const SizedBox(height: 16),
+      DashboardSummaryCard(summary: summary),
       const SizedBox(height: 24),
       Text('No active teaching assignments are available.'),
       const SizedBox(height: 8),

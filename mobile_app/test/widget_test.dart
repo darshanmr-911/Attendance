@@ -54,6 +54,25 @@ void main() {
                 expect(options.method, 'GET');
                 expect(options.headers.containsKey('Authorization'), isFalse);
                 response = {'status': 'healthy', 'application': 'AttendAlert'};
+              } else if (options.path == '/dashboard/summary/') {
+                response = {
+                  'role': 'hod',
+                  'counts': {
+                    'students': 0,
+                    'teachers': 0,
+                    'classes': 0,
+                    'subjects': 0,
+                    'departments': 0,
+                  },
+                  'today': {
+                    'present': 0,
+                    'late': 0,
+                    'absent': 0,
+                    'attendance_percentage': null,
+                  },
+                  'shortage_count': 0,
+                  'recent_activity': <Object>[],
+                };
               } else {
                 expect(
                   options.path,
@@ -85,9 +104,10 @@ void main() {
     expect(find.text('Welcome back'), findsNothing);
     expect(find.text('Log in'), findsNothing);
     expect(find.byTooltip('Log out'), findsOneWidget);
-    expect(requestCount, 4);
+    expect(requestCount, 5);
 
     expect(find.text('AttendAlert API: healthy'), findsOneWidget);
+    expect(find.text('College overview'), findsOneWidget);
     expect(
       find.text(
         'No active teaching assignments are available.',
@@ -189,6 +209,25 @@ void main() {
           body = records.first;
         case '/attendance/analytics/shortages/':
           body = {'threshold': '75', 'shortages': <Object>[]};
+        case '/dashboard/summary/':
+          body = {
+            'role': 'teacher',
+            'counts': {
+              'students': 1,
+              'teachers': 1,
+              'classes': 1,
+              'subjects': 1,
+              'departments': 1,
+            },
+            'today': {
+              'present': 1,
+              'late': 0,
+              'absent': 0,
+              'attendance_percentage': '100.00',
+            },
+            'shortage_count': 2,
+            'recent_activity': <Object>[],
+          };
         default:
           throw StateError('Unexpected API route: ${options.path}');
       }
@@ -214,12 +253,17 @@ void main() {
 
     expect(find.text('BSc Computer Science A · CS101'), findsOneWidget);
     expect(find.text('A Student'), findsOneWidget);
+    expect(find.text('Your classes'), findsOneWidget);
+    expect(find.text('Today: 100.00 attendance'), findsOneWidget);
+    expect(find.text('Shortages'), findsOneWidget);
     final today = DateTime.now();
     final dateKey =
         '${today.year.toString().padLeft(4, '0')}-'
         '${today.month.toString().padLeft(2, '0')}-'
         '${today.day.toString().padLeft(2, '0')}';
     final statusField = find.byKey(Key('attendance-status-11-$dateKey'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
     await tester.tap(statusField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Present').last);
@@ -231,6 +275,7 @@ void main() {
     expect(find.text('Attendance saved.'), findsOneWidget);
     expect(find.text('No students are below the attendance threshold.'), findsOneWidget);
 
+    await tester.ensureVisible(statusField);
     await tester.tap(statusField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Late').last);

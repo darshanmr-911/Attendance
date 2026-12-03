@@ -29,7 +29,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Remaining work
 
-- [ ] Integrate aggregate dashboard summaries into Flutter and complete the HOD/teacher management navigation.
+- [x] Integrate aggregate dashboard summaries into the Flutter home screen.
+- [ ] Complete the HOD/teacher management navigation and screens.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
 - [ ] Add attendance audit history beyond current record updates and broader dashboard aggregates.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
@@ -43,7 +44,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py test`: 66 tests passed, including scoped aggregate dashboards and enrollment enforcement for single and batch entry.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 12 tests passed, including subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 12 tests passed, including dashboard summaries, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
 - SMS delivery and PDF/Excel exports remain unimplemented.
 
 ## Known repository and security issues
@@ -53,8 +54,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Integrate dashboard summary cards into Flutter, then add attendance audit history.
+Complete HOD/teacher management navigation and screens, then add attendance audit history.
 
 ## Latest published commit
 
-`cc2133f feat: enforce subject enrollments for attendance` — pushed to `origin/main` before the dashboard summary API.
+`087a198 feat: add scoped dashboard summaries` — pushed to `origin/main` before Flutter dashboard integration.

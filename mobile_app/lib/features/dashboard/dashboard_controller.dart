@@ -17,6 +17,17 @@ final backendHealthProvider = FutureProvider.autoDispose<BackendHealth>((
   }
 });
 
+final dashboardSummaryProvider = FutureProvider.autoDispose<DashboardSummary>((ref) async {
+  try {
+    final response = await ref
+        .watch(apiClientProvider)
+        .get<Map<String, dynamic>>('/dashboard/summary/');
+    return DashboardSummary.fromJson(response.data ?? {});
+  } on DioException catch (error) {
+    throw ApiException.fromDio(error);
+  }
+});
+
 class BackendHealth {
   const BackendHealth({required this.status, required this.application});
 
@@ -30,5 +41,52 @@ class BackendHealth {
       throw const ApiException('The server returned an invalid health status.');
     }
     return BackendHealth(status: status, application: application);
+  }
+}
+
+class DashboardSummary {
+  const DashboardSummary({
+    required this.isHod,
+    required this.students,
+    required this.teachers,
+    required this.classes,
+    required this.subjects,
+    required this.shortageCount,
+    required this.attendancePercentage,
+    required this.present,
+    required this.late,
+    required this.absent,
+  });
+
+  final int students;
+  final bool isHod;
+  final int teachers;
+  final int classes;
+  final int subjects;
+  final int shortageCount;
+  final String? attendancePercentage;
+  final int present;
+  final int late;
+  final int absent;
+
+  factory DashboardSummary.fromJson(Map<String, dynamic> json) {
+    final counts = json['counts'];
+    final today = json['today'];
+    if (counts is! Map<String, dynamic> || today is! Map<String, dynamic>) {
+      throw const ApiException('The server returned an invalid dashboard summary.');
+    }
+    int value(Map<String, dynamic> data, String key) => data[key] is int ? data[key] as int : 0;
+    return DashboardSummary(
+      isHod: json['role'] == 'hod',
+      students: value(counts, 'students'),
+      teachers: value(counts, 'teachers'),
+      classes: value(counts, 'classes'),
+      subjects: value(counts, 'subjects'),
+      shortageCount: value(json, 'shortage_count'),
+      attendancePercentage: today['attendance_percentage'] as String?,
+      present: value(today, 'present'),
+      late: value(today, 'late'),
+      absent: value(today, 'absent'),
+    );
   }
 }
