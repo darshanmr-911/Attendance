@@ -7,6 +7,7 @@ import '../features/academics/department_management_screen.dart';
 import '../features/academics/class_management_screen.dart';
 import '../features/academics/term_management_screen.dart';
 import '../features/academics/subject_management_screen.dart';
+import '../features/academics/assignment_management_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/people/student_management_screen.dart';
 import '../features/people/teacher_management_screen.dart';
@@ -52,6 +53,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/subjects',
         builder: (context, state) => const SubjectManagementScreen(),
+      ),
+      GoRoute(
+        path: '/assignments',
+        builder: (context, state) => const AssignmentManagementScreen(),
       ),
     ],
   );
