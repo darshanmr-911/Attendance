@@ -92,6 +92,15 @@ Class lists can be filtered by department, academic year, semester, and active s
 Subject lists can be filtered by department, semester, and active state. An
 academic year with semesters cannot be deleted until its semesters are removed.
 
+## Student and teacher management
+
+People endpoints require authentication and HOD access for writes. HODs can
+manage `/api/v1/people/students/` records, including student and guardian contact
+fields. Student records are not available to teachers until class assignments
+provide a safe scope. HODs can create teacher accounts and profiles at
+`/api/v1/people/teachers/`; the submitted password is write-only. A teacher can
+read only their own profile, while HODs can list and manage all teacher profiles.
+
 ## API schema
 
 - Swagger UI: `GET /api/v1/docs/`

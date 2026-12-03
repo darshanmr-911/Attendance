@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.authentication.apps.AuthenticationConfig",
     "apps.health.apps.HealthConfig",
     "apps.academics.apps.AcademicsConfig",
+    "apps.people.apps.PeopleConfig",
 ]
 
 MIDDLEWARE = [

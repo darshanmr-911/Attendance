@@ -1,0 +1,178 @@
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.academics.models import AcademicYear, ClassSection, Department, Semester
+
+from .models import Student, TeacherProfile
+
+User = get_user_model()
+
+
+class PeopleManagementApiTests(APITestCase):
+    def setUp(self):
+        self.teacher = User.objects.create_user(
+            email="teacher@example.com", full_name="Teacher", password="Test-Password-123!"
+        )
+        self.hod = User.objects.create_user(
+            email="hod@example.com",
+            full_name="HOD",
+            password="Test-Password-123!",
+            role=User.Role.HOD,
+        )
+        self.department = Department.objects.create(name="Computer Science", code="CSE")
+
+    def create_class_section(self):
+        year = AcademicYear.objects.create(
+            name="2026-27",
+            start_date=date(2026, 6, 1),
+            end_date=date(2027, 5, 31),
+        )
+        semester = Semester.objects.create(
+            academic_year=year,
+            number=1,
+            name="Semester 1",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 11, 30),
+        )
+        return ClassSection.objects.create(
+            department=self.department,
+            academic_year=year,
+            semester=semester,
+            name="BSc Computer Science",
+            section="A",
+        )
+
+    def test_hod_can_create_teacher_account_and_profile(self):
+        self.client.force_authenticate(self.hod)
+
+        response = self.client.post(
+            "/api/v1/people/teachers/",
+            {
+                "email": "  new.teacher@example.com ",
+                "full_name": "New Teacher",
+                "password": "Strong-Password-483!",
+                "department": self.department.pk,
+                "employee_id": "EMP-1001",
+                "phone": "+91 9876543210",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        teacher_user = User.objects.get(email="new.teacher@example.com")
+        self.assertEqual(teacher_user.role, User.Role.TEACHER)
+        self.assertTrue(teacher_user.check_password("Strong-Password-483!"))
+        self.assertNotIn("password", response.data)
+        self.assertEqual(response.data["email"], teacher_user.email)
+
+    def test_teacher_can_only_read_their_own_profile(self):
+        own_profile = TeacherProfile.objects.create(
+            user=self.teacher,
+            department=self.department,
+            employee_id="EMP-1001",
+        )
+        another_user = User.objects.create_user(
+            email="another.teacher@example.com",
+            full_name="Another Teacher",
+            password="Test-Password-123!",
+        )
+        another_profile = TeacherProfile.objects.create(
+            user=another_user,
+            department=self.department,
+            employee_id="EMP-1002",
+        )
+        self.client.force_authenticate(self.teacher)
+
+        list_response = self.client.get("/api/v1/people/teachers/")
+        other_response = self.client.get(
+            f"/api/v1/people/teachers/{another_profile.pk}/"
+        )
+        write_response = self.client.post(
+            "/api/v1/people/teachers/",
+            {"email": "new@example.com", "full_name": "New", "department": self.department.pk,
+             "employee_id": "EMP-1003", "password": "Strong-Password-483!"},
+            format="json",
+        )
+
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_response.data), 1)
+        self.assertEqual(list_response.data[0]["id"], own_profile.pk)
+        self.assertEqual(other_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(write_response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_teacher_management_rejects_duplicate_email_and_missing_password(self):
+        self.client.force_authenticate(self.hod)
+        duplicate_email = self.client.post(
+            "/api/v1/people/teachers/",
+            {
+                "email": self.teacher.email,
+                "full_name": "Duplicate",
+                "password": "Strong-Password-483!",
+                "department": self.department.pk,
+                "employee_id": "EMP-1001",
+            },
+            format="json",
+        )
+        missing_password = self.client.post(
+            "/api/v1/people/teachers/",
+            {
+                "email": "new@example.com",
+                "full_name": "New Teacher",
+                "department": self.department.pk,
+                "employee_id": "EMP-1002",
+            },
+            format="json",
+        )
+
+        self.assertEqual(duplicate_email.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(missing_password.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_hod_can_create_student_and_teacher_cannot_read_student_records(self):
+        class_section = self.create_class_section()
+        self.client.force_authenticate(self.hod)
+
+        create_response = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": "STU-2001",
+                "class_section": class_section.pk,
+                "roll_number": "01",
+                "full_name": "Student One",
+                "email": "student@example.com",
+                "guardian_name": "Parent One",
+                "guardian_phone": "+91 9123456789",
+            },
+            format="json",
+        )
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_response.data["guardian_phone"], "+91 9123456789")
+
+        self.client.force_authenticate(self.teacher)
+        list_response = self.client.get("/api/v1/people/students/")
+        self.assertEqual(list_response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_student_roll_number_is_unique_within_a_class(self):
+        class_section = self.create_class_section()
+        Student.objects.create(
+            student_id="STU-2001",
+            class_section=class_section,
+            roll_number="01",
+            full_name="Existing Student",
+        )
+        self.client.force_authenticate(self.hod)
+
+        response = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": "STU-2002",
+                "class_section": class_section.pk,
+                "roll_number": "01",
+                "full_name": "Duplicate Roll",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

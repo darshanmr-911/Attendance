@@ -1,0 +1,106 @@
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+from rest_framework import serializers
+
+from apps.authentication.models import User
+from apps.academics.models import ClassSection
+
+from .models import Student, TeacherProfile
+
+
+class TeacherProfileSerializer(serializers.ModelSerializer):
+    user_id = serializers.UUIDField(read_only=True)
+    email = serializers.EmailField(write_only=True)
+    full_name = serializers.CharField(max_length=255, write_only=True)
+    password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
+
+    class Meta:
+        model = TeacherProfile
+        fields = (
+            "id", "user_id", "email", "full_name", "password", "department",
+            "employee_id", "phone", "is_active", "created_at", "updated_at"
+        )
+        read_only_fields = ("id", "user_id", "created_at", "updated_at")
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        existing_users = User.objects.filter(email__iexact=value)
+        if self.instance:
+            existing_users = existing_users.exclude(pk=self.instance.user_id)
+        if existing_users.exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return value
+
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
+    def validate(self, attrs):
+        if not self.instance and not attrs.get("password"):
+            raise serializers.ValidationError(
+                {"password": "A password is required for a new teacher account."}
+            )
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["email"] = instance.user.email
+        data["full_name"] = instance.user.full_name
+        data["role"] = instance.user.role
+        return data
+
+    @transaction.atomic
+    def create(self, validated_data):
+        user = User.objects.create_user(
+            email=validated_data.pop("email"),
+            full_name=validated_data.pop("full_name"),
+            password=validated_data.pop("password"),
+            role=User.Role.TEACHER,
+        )
+        return TeacherProfile.objects.create(user=user, **validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        email = validated_data.pop("email", None)
+        full_name = validated_data.pop("full_name", None)
+        password = validated_data.pop("password", None)
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        if email is not None:
+            instance.user.email = email
+        if full_name is not None:
+            instance.user.full_name = full_name
+        if password:
+            instance.user.set_password(password)
+        if email is not None or full_name is not None or password:
+            instance.user.save()
+        instance.save()
+        return instance
+
+
+class StudentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Student
+        fields = (
+            "id", "student_id", "class_section", "roll_number", "full_name", "email",
+            "phone", "guardian_name", "guardian_phone", "admission_date", "is_active",
+            "created_at", "updated_at"
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        class_section = attrs.get(
+            "class_section", getattr(self.instance, "class_section", None)
+        )
+        roll_number = attrs.get("roll_number", getattr(self.instance, "roll_number", None))
+        if class_section and roll_number:
+            duplicate = Student.objects.filter(
+                class_section=class_section, roll_number=roll_number
+            )
+            if self.instance:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                raise serializers.ValidationError(
+                    {"roll_number": "This roll number is already used in the class."}
+                )
+        return attrs
