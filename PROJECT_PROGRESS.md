@@ -46,7 +46,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add a Flutter screen for scoped parent SMS delivery history, provider state, and retry errors.
 - [x] Add Flutter attendance reports with grouped summaries, date filters, and CSV clipboard export.
 - [x] Add mobile XLSX/PDF report download and native sharing actions.
-- [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
+- [x] Expand backend and Flutter automated tests; verify Android, iOS simulator, and macOS debug builds.
 - [ ] Complete setup and API documentation for the remaining implemented features.
 
 ## Verification baseline
@@ -54,7 +54,8 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 32 tests passed, including dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 32 tests passed, including dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
+- Flutter 3.47.5 debug builds: Android APK, iOS simulator app, and macOS app all built successfully with `share_plus` registered.
 - SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Remaining Flutter management screens and broader navigation are still pending.
 
 ## Known repository and security issues
@@ -65,7 +66,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Run debug build smoke checks for Android, iOS, and macOS where their SDKs are available.
+Improve narrow-screen navigation for dashboard reports, SMS history, and management.
 
 ## Latest feature commit
 
