@@ -6,6 +6,7 @@ import 'package:attend_alert/app.dart';
 import 'package:attend_alert/features/authentication/application/auth_controller.dart';
 import 'package:attend_alert/core/network/api_client.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,11 +49,24 @@ void main() {
             );
             dio.httpClientAdapter = _MockAdapter((options) {
               requestCount++;
-              expect(options.method, 'GET');
-              expect(options.path, '/health/');
-              expect(options.headers.containsKey('Authorization'), isFalse);
+              Object response;
+              if (options.path == '/health/') {
+                expect(options.method, 'GET');
+                expect(options.headers.containsKey('Authorization'), isFalse);
+                response = {'status': 'healthy', 'application': 'AttendAlert'};
+              } else {
+                expect(
+                  options.path,
+                  anyOf(
+                    '/assignments/teaching/',
+                    '/academics/classes/',
+                    '/academics/subjects/',
+                  ),
+                );
+                response = [];
+              }
               return ResponseBody.fromString(
-                jsonEncode({'status': 'healthy', 'application': 'AttendAlert'}),
+                jsonEncode(response),
                 200,
                 headers: {
                   Headers.contentTypeHeader: ['application/json'],
@@ -71,12 +85,12 @@ void main() {
     expect(find.text('Welcome back'), findsNothing);
     expect(find.text('Log in'), findsNothing);
     expect(find.byTooltip('Log out'), findsOneWidget);
-    expect(requestCount, 1);
+    expect(requestCount, 4);
 
     expect(find.text('AttendAlert API: healthy'), findsOneWidget);
     expect(
       find.text(
-        'Attendance entry and shortage review will appear here.',
+        'No active teaching assignments are available.',
       ),
       findsOneWidget,
     );
@@ -92,6 +106,15 @@ void main() {
               BaseOptions(baseUrl: 'http://127.0.0.1:8000/api/v1'),
             );
             dio.httpClientAdapter = _MockAdapter((options) {
+              if (options.path != '/health/') {
+                return ResponseBody.fromString(
+                  '[]',
+                  200,
+                  headers: {
+                    Headers.contentTypeHeader: ['application/json'],
+                  },
+                );
+              }
               throw DioException(
                 requestOptions: options,
                 type: DioExceptionType.connectionError,
@@ -113,5 +136,108 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Log in'), findsNothing);
+  });
+
+  testWidgets('teacher can mark and correct attendance from the dashboard', (
+    tester,
+  ) async {
+    final records = <Map<String, Object>>[];
+    var nextRecordId = 1;
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:8000/api/v1'));
+    dio.httpClientAdapter = _MockAdapter((options) async {
+      Object body;
+      switch (options.path) {
+        case '/health/':
+          body = {'status': 'healthy', 'application': 'AttendAlert'};
+        case '/assignments/teaching/':
+          body = [
+            {'id': 9, 'class_section': 3, 'subject': 5},
+          ];
+        case '/academics/classes/':
+          body = [
+            {'id': 3, 'name': 'BSc Computer Science', 'section': 'A'},
+          ];
+        case '/academics/subjects/':
+          body = [
+            {'id': 5, 'code': 'CS101', 'name': 'Programming'},
+          ];
+        case '/people/students/':
+          body = [
+            {
+              'id': 11,
+              'student_id': 'STU-11',
+              'roll_number': '01',
+              'full_name': 'A Student',
+              'is_active': true,
+            },
+          ];
+        case '/attendance/records/':
+          body = records;
+        case '/attendance/records/batch/':
+          final payload = options.data as Map<String, dynamic>;
+          for (final entry in payload['records'] as List<dynamic>) {
+            records.add({
+              'id': nextRecordId++,
+              'student': entry['student'] as int,
+              'status': entry['status'] as String,
+            });
+          }
+          body = records;
+        case '/attendance/records/1/':
+          final payload = options.data as Map<String, dynamic>;
+          records.first['status'] = payload['status'] as String;
+          body = records.first;
+        case '/attendance/analytics/shortages/':
+          body = {'threshold': '75', 'shortages': <Object>[]};
+        default:
+          throw StateError('Unexpected API route: ${options.path}');
+      }
+      return ResponseBody.fromString(
+        jsonEncode(body),
+        options.path == '/attendance/records/1/' ? 200 : 201,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
+          apiClientProvider.overrideWith((ref) => dio),
+        ],
+        child: const AttendAlertApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('BSc Computer Science A · CS101'), findsOneWidget);
+    expect(find.text('A Student'), findsOneWidget);
+    final today = DateTime.now();
+    final dateKey =
+        '${today.year.toString().padLeft(4, '0')}-'
+        '${today.month.toString().padLeft(2, '0')}-'
+        '${today.day.toString().padLeft(2, '0')}';
+    final statusField = find.byKey(Key('attendance-status-11-$dateKey'));
+    await tester.tap(statusField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Present').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('attendance-save')));
+    await tester.pumpAndSettle();
+
+    expect(records.single['status'], 'present');
+    expect(find.text('Attendance saved.'), findsOneWidget);
+    expect(find.text('No students are below the attendance threshold.'), findsOneWidget);
+
+    await tester.tap(statusField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Late').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('attendance-save')));
+    await tester.pumpAndSettle();
+
+    expect(records.single['status'], 'late');
   });
 }
