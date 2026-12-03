@@ -13,6 +13,7 @@ import '../features/dashboard/dashboard_screen.dart';
 import '../features/notifications/presentation/sms_history_screen.dart';
 import '../features/people/student_management_screen.dart';
 import '../features/people/teacher_management_screen.dart';
+import '../features/reports/presentation/attendance_reports_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authControllerProvider);
@@ -67,6 +68,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/sms-history',
         builder: (context, state) => const SmsHistoryScreen(),
+      ),
+      GoRoute(
+        path: '/reports',
+        builder: (context, state) => const AttendanceReportsScreen(),
       ),
     ],
   );
