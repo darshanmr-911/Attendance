@@ -55,6 +55,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add push/PR CI jobs for Django checks, OpenAPI validation, backend tests, Flutter analysis/tests, and Android debug builds; verify the first GitHub Actions run.
 - [x] Run Django production `check --deploy` in CI with generated ephemeral credentials and secure HSTS settings; verify the hosted run.
 - [x] Add production static asset serving with WhiteNoise and document the Gunicorn release command; verify `collectstatic` and backend tests.
+- [x] Document optional Linux cron schedules for retry and shortage SMS management commands.
 
 ## Verification baseline
 
@@ -67,6 +68,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - GitHub Actions run [#1](https://github.com/darshanmr-911/Attendance/actions/runs/47201549008): backend configuration/migration checks, strict OpenAPI validation, Django tests, Flutter analysis/tests, and Android debug APK build all passed on push commit `ad8de61`.
 - GitHub Actions run [#3](https://github.com/darshanmr-911/Attendance/actions/runs/47203082162): production `check --deploy` reported no issues using generated CI-only credentials; Django tests, OpenAPI validation, Flutter analysis/tests, and Android debug APK build all passed on `e3c33f1`.
 - GitHub Actions run [#5](https://github.com/darshanmr-911/Attendance/actions/runs/47205081586): production checks, WhiteNoise static collection and admin CSS response, Gunicorn WSGI config, Django tests, OpenAPI validation, Flutter analysis/tests, and Android APK build passed on `481a53a`. Local collection processed 154 files; the static response returned HTTP 200.
+- GitHub Actions run [#7](https://github.com/darshanmr-911/Attendance/actions/runs/47206382374): full backend and Flutter pipeline, including deployment static/Gunicorn checks and Android APK, passed after the SMS cron documentation update.
 - Narrow-screen Flutter navigation groups history, SMS, reports, and HOD management in a single overflow menu; `flutter analyze` and all 32 widget/unit tests passed after the change.
 - SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Production deployment and live provider verification remain operational tasks.
 
@@ -82,4 +84,4 @@ Choose the deployment host and scheduler to configure production task execution,
 
 ## Latest feature commit
 
-`481a53a feat: serve production static assets with WhiteNoise` — pushed to `origin/main`; GitHub Actions run passed.
+`7cbbbec docs: document scheduled SMS jobs` — pushed to `origin/main`; GitHub Actions run passed.
