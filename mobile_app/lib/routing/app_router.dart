@@ -10,6 +10,7 @@ import '../features/academics/subject_management_screen.dart';
 import '../features/academics/assignment_management_screen.dart';
 import '../features/attendance/presentation/attendance_audit_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/notifications/presentation/sms_history_screen.dart';
 import '../features/people/student_management_screen.dart';
 import '../features/people/teacher_management_screen.dart';
 
@@ -62,6 +63,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/attendance-audit',
         builder: (context, state) => const AttendanceAuditScreen(),
+      ),
+      GoRoute(
+        path: '/sms-history',
+        builder: (context, state) => const SmsHistoryScreen(),
       ),
     ],
   );

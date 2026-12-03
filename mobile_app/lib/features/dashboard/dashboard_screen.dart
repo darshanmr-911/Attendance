@@ -36,6 +36,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             onPressed: () => context.push('/attendance-audit'),
             icon: const Icon(Icons.history),
           ),
+          IconButton(
+            tooltip: 'Parent SMS history',
+            onPressed: () => context.push('/sms-history'),
+            icon: const Icon(Icons.sms_outlined),
+          ),
           if (profile.asData?.value.role == 'hod')
             PopupMenuButton<String>(
               key: const Key('management-menu'),
