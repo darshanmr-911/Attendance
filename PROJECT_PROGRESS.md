@@ -45,7 +45,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
 - [x] Add a Flutter screen for scoped parent SMS delivery history, provider state, and retry errors.
 - [x] Add Flutter attendance reports with grouped summaries, date filters, and CSV clipboard export.
-- [ ] Add mobile XLSX/PDF report download and sharing actions.
+- [x] Add mobile XLSX/PDF report download and native sharing actions.
 - [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
 - [ ] Complete setup and API documentation for the remaining implemented features.
 
@@ -65,8 +65,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add mobile XLSX/PDF report download and sharing actions.
+Run debug build smoke checks for Android, iOS, and macOS where their SDKs are available.
 
 ## Latest feature commit
 
-`543c221 feat: add Flutter attendance reports` — pushed to `origin/main`.
+`3717f2f feat: share PDF and XLSX attendance reports` — pushed to `origin/main`.

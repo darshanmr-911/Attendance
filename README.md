@@ -52,7 +52,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Daily and atomic bulk attendance APIs with teacher scoping and shortage analytics
 - Filtered attendance reports with teacher-scoped JSON, CSV, XLSX, and PDF exports
 - Grouped daily, monthly, student, subject, class, and department attendance summaries
-- Flutter attendance reports with date filters, grouped summaries, and CSV clipboard export
+- Flutter attendance reports with date filters, grouped summaries, CSV clipboard export, and PDF/XLSX sharing
 - Immutable attendance audit history for individual and batch writes, with HOD-wide and teacher-own-action access
 - Role-scoped aggregate dashboard summaries with recent daily activity and 12-month attendance trends in the API and Flutter dashboard
 - Configurable Twilio parent SMS alerts for absence and attendance shortage, with idempotent history and bounded retries
