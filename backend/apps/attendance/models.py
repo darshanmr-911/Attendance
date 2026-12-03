@@ -1,0 +1,48 @@
+from django.core.exceptions import ValidationError
+from django.db import models
+
+from apps.assignments.models import TeachingAssignment
+from apps.people.models import Student
+
+
+class AttendanceRecord(models.Model):
+    class Status(models.TextChoices):
+        PRESENT = "present", "Present"
+        ABSENT = "absent", "Absent"
+        LATE = "late", "Late"
+        EXCUSED = "excused", "Excused"
+
+    assignment = models.ForeignKey(
+        TeachingAssignment, on_delete=models.PROTECT, related_name="attendance_records"
+    )
+    student = models.ForeignKey(
+        Student, on_delete=models.PROTECT, related_name="attendance_records"
+    )
+    date = models.DateField()
+    status = models.CharField(max_length=12, choices=Status.choices)
+    note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("date", "assignment__class_section__name", "student__roll_number")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("assignment", "student", "date"),
+                name="unique_attendance_per_student_assignment_day",
+            ),
+        ]
+        indexes = [models.Index(fields=("date", "status"), name="attendance_date_status_idx")]
+
+    def clean(self):
+        super().clean()
+        if self.assignment_id and self.student_id:
+            if self.student.class_section_id != self.assignment.class_section_id:
+                raise ValidationError({"student": "Student must belong to the assigned class."})
+        if self.assignment_id and self.date:
+            semester = self.assignment.class_section.semester
+            if not semester.start_date <= self.date <= semester.end_date:
+                raise ValidationError({"date": "Attendance date must be within the class semester."})
+
+    def __str__(self):
+        return f"{self.student} — {self.date} — {self.get_status_display()}"

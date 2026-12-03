@@ -16,13 +16,14 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add HOD-managed class/section and subject APIs linked to academic records.
 - [x] Add HOD-managed student records and teacher account/profile APIs with student privacy and teacher self-scoping.
 - [x] Add HOD-managed class/subject teaching assignments and teacher-scoped roster reads.
+- [x] Add teacher-scoped daily attendance entry, status validation, semester date bounds, and duplicate prevention.
 
 ## Remaining work
 
 - [ ] Resolve repository layout: `mobile_app/` is a nested Git repository with a different origin and divergent history; root tracks only its gitlink and has no `.gitmodules` mapping. Keep all published work in `Attendance`.
 - [ ] Public dashboard with aggregate-only statistics, recent activity, and notification counts; make no private records public.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
-- [ ] Student/subject enrollment and attendance entry/editing with duplicate prevention, history, and status validation.
+- [ ] Student/subject enrollment and attendance audit history beyond current record updates.
 - [ ] Attendance calculations, shortage alerts, configurable threshold, and analytics.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
 - [ ] Daily/monthly/student/subject/class/department/shortage reports and PDF, Excel, and CSV exports.
@@ -32,11 +33,11 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Verification baseline
 
-- Django `manage.py check`: passed after assignment changes.
-- Django `manage.py makemigrations --check --dry-run`: no model/migration drift after assignment changes.
-- Django `manage.py test`: 38 tests passed, including assignment validation, teacher-scoped assignments/rosters, inactive-teacher access, and private student fields.
+- Django `manage.py check`: passed after attendance changes.
+- Django `manage.py makemigrations --check --dry-run`: no model/migration drift after attendance changes.
+- Django `manage.py test`: 45 tests passed, including attendance access scoping, date/class validation, and duplicate prevention.
 - Flutter checks and platform builds: not run in this session.
-- Attendance, SMS delivery, and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
+- Attendance analytics, SMS delivery, and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
 
 ## Known repository and security issues
 
@@ -45,8 +46,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add daily attendance records against teaching assignments and class rosters, then implement attendance calculations and shortage reporting.
+Implement attendance calculations and shortage reporting on the attendance records.
 
 ## Latest published commit
 
-`a128be9 feat: add student and teacher management` — pushed to `origin/main`.
+`2fec425 feat: add teacher-scoped class assignments` — pushed to `origin/main`.

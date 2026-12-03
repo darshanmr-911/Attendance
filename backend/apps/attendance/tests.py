@@ -1,0 +1,156 @@
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.academics.models import AcademicYear, ClassSection, Department, Semester, Subject
+from apps.assignments.models import TeachingAssignment
+from apps.attendance.models import AttendanceRecord
+from apps.people.models import Student, TeacherProfile
+
+User = get_user_model()
+
+
+class AttendanceRecordApiTests(APITestCase):
+    def setUp(self):
+        self.hod = User.objects.create_user(
+            email="hod@example.com", full_name="HOD", password="Test-Password-123!", role=User.Role.HOD
+        )
+        self.teacher_user = User.objects.create_user(
+            email="teacher@example.com", full_name="Teacher", password="Test-Password-123!"
+        )
+        self.other_teacher_user = User.objects.create_user(
+            email="other@example.com", full_name="Other Teacher", password="Test-Password-123!"
+        )
+        self.department = Department.objects.create(name="Computer Science", code="CSE")
+        self.year = AcademicYear.objects.create(
+            name="2026-27", start_date=date(2026, 6, 1), end_date=date(2027, 5, 31)
+        )
+        self.semester = Semester.objects.create(
+            academic_year=self.year, number=1, name="Semester 1",
+            start_date=date(2026, 6, 1), end_date=date(2026, 11, 30)
+        )
+        self.class_section = ClassSection.objects.create(
+            department=self.department, academic_year=self.year, semester=self.semester,
+            name="BSc Computer Science", section="A"
+        )
+        self.subject = Subject.objects.create(
+            department=self.department, semester=self.semester, code="CS101", name="Programming"
+        )
+        self.teacher = TeacherProfile.objects.create(
+            user=self.teacher_user, department=self.department, employee_id="EMP-1001"
+        )
+        self.other_teacher = TeacherProfile.objects.create(
+            user=self.other_teacher_user, department=self.department, employee_id="EMP-1002"
+        )
+        self.assignment = TeachingAssignment.objects.create(
+            teacher=self.teacher, class_section=self.class_section, subject=self.subject
+        )
+        self.student = Student.objects.create(
+            student_id="STU-1001", class_section=self.class_section,
+            roll_number="01", full_name="Student One"
+        )
+        self.url = "/api/v1/attendance/records/"
+        self.payload = {
+            "assignment": self.assignment.pk,
+            "student": self.student.pk,
+            "date": "2026-09-15",
+            "status": "present",
+        }
+
+    def test_assigned_teacher_can_mark_and_edit_attendance(self):
+        self.client.force_authenticate(self.teacher_user)
+        create_response = self.client.post(self.url, self.payload, format="json")
+        update_response = self.client.patch(
+            f"{self.url}{create_response.data['id']}/", {"status": "late"}, format="json"
+        )
+
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_response.data["status"], AttendanceRecord.Status.LATE)
+
+    def test_teacher_cannot_mark_attendance_for_another_teachers_assignment(self):
+        other_subject = Subject.objects.create(
+            department=self.department, semester=self.semester, code="CS102", name="Data Structures"
+        )
+        other_assignment = TeachingAssignment.objects.create(
+            teacher=self.other_teacher, class_section=self.class_section, subject=other_subject
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            self.url, {**self.payload, "assignment": other_assignment.pk}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_teacher_list_is_scoped_to_own_assignments(self):
+        record = AttendanceRecord.objects.create(
+            assignment=self.assignment, student=self.student, date=date(2026, 9, 15), status="present"
+        )
+        other_subject = Subject.objects.create(
+            department=self.department, semester=self.semester, code="CS102", name="Data Structures"
+        )
+        other_assignment = TeachingAssignment.objects.create(
+            teacher=self.other_teacher, class_section=self.class_section, subject=other_subject
+        )
+        other_student = Student.objects.create(
+            student_id="STU-1002", class_section=self.class_section, roll_number="02", full_name="Student Two"
+        )
+        AttendanceRecord.objects.create(
+            assignment=other_assignment, student=other_student,
+            date=date(2026, 9, 15), status="absent"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in response.data], [record.pk])
+
+    def test_duplicate_student_assignment_day_is_rejected(self):
+        AttendanceRecord.objects.create(
+            assignment=self.assignment, student=self.student, date=date(2026, 9, 15), status="present"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(self.url, self.payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(AttendanceRecord.objects.count(), 1)
+
+    def test_student_from_different_class_is_rejected(self):
+        other_class = ClassSection.objects.create(
+            department=self.department, academic_year=self.year, semester=self.semester,
+            name="BSc Computer Science", section="B"
+        )
+        other_student = Student.objects.create(
+            student_id="STU-1002", class_section=other_class, roll_number="01", full_name="Other Student"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            self.url, {**self.payload, "student": other_student.pk}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_attendance_outside_semester_is_rejected(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(self.url, {**self.payload, "date": "2026-12-01"}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_hod_can_review_attendance_records(self):
+        record = AttendanceRecord.objects.create(
+            assignment=self.assignment, student=self.student, date=date(2026, 9, 15), status="present"
+        )
+        self.client.force_authenticate(self.hod)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data[0]["id"], record.pk)

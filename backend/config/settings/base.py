@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.academics.apps.AcademicsConfig",
     "apps.people.apps.PeopleConfig",
     "apps.assignments.apps.AssignmentsConfig",
+    "apps.attendance.apps.AttendanceConfig",
 ]
 
 MIDDLEWARE = [

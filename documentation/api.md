@@ -70,11 +70,9 @@ Success returns HTTP 205 with an empty body.
 ## Dashboard data
 
 The mobile dashboard uses the authenticated profile endpoint above and the public
-health endpoint. This backend currently defines no attendance routes, so the app
-shows an explicit attendance-data-unavailable state rather than fabricated
-attendance values. There are also no notification event endpoints or scheduling
-rules; the app does not request notification permissions or schedule background
-notifications.
+health endpoint. Attendance APIs now support teacher entry and review; dashboard
+aggregates and notification events are not yet available, so the app should not
+show fabricated attendance statistics or notification counts.
 
 ## Academic management
 
@@ -107,6 +105,18 @@ and subject pair can have only one active teacher assignment. Teachers can list
 and view only their own active assignments. A teacher can read a roster only for
 a class with an active assignment; roster responses omit guardian and contact
 fields. HODs retain full student record access.
+
+## Attendance
+
+`/api/v1/attendance/records/` supports authenticated list, retrieve, create,
+update, and delete operations. Teachers can access records for their own active
+assignments; HODs can review and manage all records. Each record contains an
+assignment, student, date, status (`present`, `absent`, `late`, or `excused`),
+and optional note. The student must belong to the assignment's class, the date
+must be within the semester, and only active assignments, classes, and students
+accept new records. A student can have at most one record per assignment per day;
+the database also enforces this uniqueness. List endpoints support filters for
+assignment, student, date, and status.
 
 ## API schema
 
