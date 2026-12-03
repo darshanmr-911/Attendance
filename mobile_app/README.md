@@ -5,6 +5,10 @@ AttendAlert. It uses Riverpod for state, Dio for API requests, GoRouter for
 navigation, and secure storage for JWT tokens. The root [setup guide](../documentation/setup.md)
 covers prerequisites, backend setup, device networking, and test commands.
 
+The public root page is accessible without signing in and uses clearly labeled
+sample statistics and activity. Staff routes require an authenticated session;
+the public page does not request or display student-level records.
+
 ## Features
 
 - Email/password sign-in with automatic authenticated routing

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/exceptions/api_exception.dart';
 import '../../../core/shared/widgets/brand_mark.dart';
@@ -144,6 +145,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text('Log in'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () => context.go('/'),
+                      icon: const Icon(Icons.public),
+                      label: const Text('View public dashboard'),
                     ),
                   ],
                 ),

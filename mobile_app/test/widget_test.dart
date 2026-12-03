@@ -15,6 +15,11 @@ class _AuthenticatedAuthController extends AuthController {
   Future<bool> build() async => true;
 }
 
+class _AnonymousAuthController extends AuthController {
+  @override
+  Future<bool> build() async => false;
+}
+
 class _MockAdapter implements HttpClientAdapter {
   _MockAdapter(this.handler);
 
@@ -34,6 +39,35 @@ class _MockAdapter implements HttpClientAdapter {
 }
 
 void main() {
+  testWidgets('anonymous users see a public demo dashboard without API data', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith(_AnonymousAuthController.new),
+        ],
+        child: const AttendAlertApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('College attendance, at a glance'), findsOneWidget);
+    expect(find.text('Illustrative demo data'), findsOneWidget);
+    expect(find.text('1,240'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Student names, contact details'), findsOneWidget);
+    expect(find.text('Welcome back'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('public-dashboard-login')));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+    await tester.tap(find.text('View public dashboard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Illustrative demo data'), findsOneWidget);
+  });
+
   testWidgets('application opens the dashboard and fetches public health', (
     tester,
   ) async {
@@ -292,7 +326,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Parent SMS history'), findsOneWidget);
     expect(find.text('Attendance reports'), findsOneWidget);
-    await tester.tap(find.text('Dashboard'));
+    await tester.tapAt(const Offset(10, 100));
     await tester.pumpAndSettle();
     expect(find.text('Your classes'), findsOneWidget);
     expect(find.text('Today: 100.00 attendance'), findsOneWidget);

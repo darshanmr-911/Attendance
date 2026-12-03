@@ -48,13 +48,14 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add mobile XLSX/PDF report download and native sharing actions.
 - [x] Expand backend and Flutter automated tests; verify Android, iOS simulator, and macOS debug builds.
 - [x] Complete setup and API documentation for the implemented features, including attendance audit history, mobile navigation, report sharing, and SMS history.
+- [x] Add an unauthenticated public dashboard with labeled demo data while protecting staff routes and private student records.
 
 ## Verification baseline
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 32 tests passed, including dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 33 tests passed, including public dashboard and demo-data access, dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
 - Flutter 3.47.5 debug builds: Android APK, iOS simulator app, and macOS app all built successfully with `share_plus` registered.
 - Narrow-screen Flutter navigation groups history, SMS, reports, and HOD management in a single overflow menu; `flutter analyze` and all 32 widget/unit tests passed after the change.
 - SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Production deployment and live provider verification remain operational tasks.
@@ -67,7 +68,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Review production deployment configuration, operational safeguards, and remaining end-to-end integration needs.
+Add a persisted light/dark theme preference and verify theme behavior across the Flutter app.
 
 ## Latest feature commit
 

@@ -10,6 +10,7 @@ import '../features/academics/subject_management_screen.dart';
 import '../features/academics/assignment_management_screen.dart';
 import '../features/attendance/presentation/attendance_audit_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/dashboard/public_dashboard_screen.dart';
 import '../features/notifications/presentation/sms_history_screen.dart';
 import '../features/people/student_management_screen.dart';
 import '../features/people/teacher_management_screen.dart';
@@ -18,16 +19,20 @@ import '../features/reports/presentation/attendance_reports_screen.dart';
 final appRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authControllerProvider);
   final router = GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/',
     redirect: (context, state) {
       if (authState.isLoading) return null;
       final authenticated = authState.asData?.value ?? false;
-      final isLogin = state.matchedLocation == '/login';
-      if (!authenticated && !isLogin) return '/login';
-      if (authenticated && isLogin) return '/dashboard';
+      final isPublic = state.matchedLocation == '/' || state.matchedLocation == '/login';
+      if (!authenticated && !isPublic) return '/';
+      if (authenticated && isPublic) return '/dashboard';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const PublicDashboardScreen(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/dashboard',
