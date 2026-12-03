@@ -1,11 +1,13 @@
+from django.db.models import F
 from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHOD, IsHODOrTeacher
 
-from .models import Student, TeacherProfile
+from .models import Student, StudentSubjectEnrollment, TeacherProfile
 from .serializers import (
     StudentSerializer,
+    StudentSubjectEnrollmentSerializer,
     TeacherProfileSerializer,
     TeacherStudentRosterSerializer,
 )
@@ -61,3 +63,27 @@ class StudentViewSet(ModelViewSet):
         if user.is_superuser or user.role == User.Role.HOD:
             return StudentSerializer
         return TeacherStudentRosterSerializer
+
+
+class StudentSubjectEnrollmentViewSet(ModelViewSet):
+    serializer_class = StudentSubjectEnrollmentSerializer
+    filterset_fields = ("student", "subject", "is_active")
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = StudentSubjectEnrollment.objects.select_related("student__class_section", "subject")
+        if user.is_superuser or user.role == User.Role.HOD:
+            return queryset
+        if user.role == User.Role.TEACHER:
+            return queryset.filter(
+                is_active=True, student__is_active=True,
+                subject__teaching_assignments__teacher__user=user,
+                subject__teaching_assignments__class_section=F("student__class_section"),
+                subject__teaching_assignments__teacher__is_active=True,
+                subject__teaching_assignments__is_active=True,
+            ).distinct()
+        return queryset.none()
+
+    def get_permissions(self):
+        permission_class = IsHOD if self.action in {"create", "update", "partial_update", "destroy"} else IsHODOrTeacher
+        return [permission_class()]

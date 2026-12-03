@@ -4,7 +4,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.authentication.models import User
-from apps.academics.models import ClassSection, Department
+from apps.academics.models import ClassSection, Department, Subject
 
 
 class TimeStampedModel(models.Model):
@@ -63,3 +63,34 @@ class Student(TimeStampedModel):
 
     def __str__(self):
         return f"{self.student_id} — {self.full_name}"
+
+
+class StudentSubjectEnrollment(TimeStampedModel):
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="subject_enrollments")
+    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name="student_enrollments")
+    enrolled_on = models.DateField(default=timezone.localdate)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("student__class_section__name", "student__roll_number", "subject__name")
+        constraints = [models.UniqueConstraint(fields=("student", "subject"), name="unique_student_subject_enrollment")]
+
+    def clean(self):
+        super().clean()
+        if not self.student_id or not self.subject_id:
+            return
+        class_section = self.student.class_section
+        errors = {}
+        if class_section.department_id != self.subject.department_id:
+            errors["subject"] = "Student and subject must belong to the same department."
+        elif class_section.semester_id != self.subject.semester_id:
+            errors["subject"] = "Student and subject must belong to the same semester."
+        if self.is_active and not self.student.is_active:
+            errors["student"] = "An inactive student cannot have an active enrollment."
+        if self.is_active and not self.subject.is_active:
+            errors["subject"] = "An inactive subject cannot have an active enrollment."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.student} — {self.subject}"

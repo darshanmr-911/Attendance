@@ -4,9 +4,10 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.academics.models import AcademicYear, ClassSection, Department, Semester
+from apps.academics.models import AcademicYear, ClassSection, Department, Semester, Subject
+from apps.assignments.models import TeachingAssignment
 
-from .models import Student, TeacherProfile
+from .models import Student, StudentSubjectEnrollment, TeacherProfile
 
 User = get_user_model()
 
@@ -177,3 +178,54 @@ class PeopleManagementApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_hod_can_enroll_student_in_subject_and_duplicate_is_rejected(self):
+        class_section = self.create_class_section()
+        student = Student.objects.create(
+            student_id="STU-3001", class_section=class_section, roll_number="01", full_name="Student"
+        )
+        subject = Subject.objects.create(
+            department=self.department, semester=class_section.semester, code="CSE101", name="Programming"
+        )
+        self.client.force_authenticate(self.hod)
+        payload = {"student": student.pk, "subject": subject.pk}
+        response = self.client.post("/api/v1/people/enrollments/", payload, format="json")
+        duplicate = self.client.post("/api/v1/people/enrollments/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(StudentSubjectEnrollment.objects.count(), 1)
+
+    def test_enrollment_rejects_subject_from_another_department_or_semester(self):
+        class_section = self.create_class_section()
+        student = Student.objects.create(
+            student_id="STU-3002", class_section=class_section, roll_number="02", full_name="Student"
+        )
+        other_department = Department.objects.create(name="Mathematics", code="MATH")
+        other_subject = Subject.objects.create(
+            department=other_department, semester=class_section.semester, code="MATH101", name="Algebra"
+        )
+        self.client.force_authenticate(self.hod)
+        response = self.client.post(
+            "/api/v1/people/enrollments/", {"student": student.pk, "subject": other_subject.pk}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_teacher_sees_only_active_enrollments_for_assigned_class_subject_and_cannot_write(self):
+        class_section = self.create_class_section()
+        profile = TeacherProfile.objects.create(user=self.teacher, department=self.department, employee_id="EMP-3001")
+        student = Student.objects.create(
+            student_id="STU-3003", class_section=class_section, roll_number="03", full_name="Student"
+        )
+        subject = Subject.objects.create(
+            department=self.department, semester=class_section.semester, code="CSE102", name="Databases"
+        )
+        enrollment = StudentSubjectEnrollment.objects.create(student=student, subject=subject)
+        TeachingAssignment.objects.create(teacher=profile, class_section=class_section, subject=subject)
+        self.client.force_authenticate(self.teacher)
+        listing = self.client.get("/api/v1/people/enrollments/")
+        write = self.client.post(
+            "/api/v1/people/enrollments/", {"student": student.pk, "subject": subject.pk}, format="json"
+        )
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in listing.data], [enrollment.pk])
+        self.assertEqual(write.status_code, status.HTTP_403_FORBIDDEN)

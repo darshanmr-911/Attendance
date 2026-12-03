@@ -5,7 +5,7 @@ from rest_framework import serializers
 from apps.authentication.models import User
 from apps.academics.models import ClassSection
 
-from .models import Student, TeacherProfile
+from .models import Student, StudentSubjectEnrollment, TeacherProfile
 
 
 class TeacherProfileSerializer(serializers.ModelSerializer):
@@ -111,3 +111,34 @@ class TeacherStudentRosterSerializer(serializers.ModelSerializer):
         model = Student
         fields = ("id", "student_id", "class_section", "roll_number", "full_name", "is_active")
         read_only_fields = fields
+
+
+class StudentSubjectEnrollmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StudentSubjectEnrollment
+        fields = ("id", "student", "subject", "enrolled_on", "is_active", "created_at", "updated_at")
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        student = attrs.get("student", getattr(self.instance, "student", None))
+        subject = attrs.get("subject", getattr(self.instance, "subject", None))
+        is_active = attrs.get("is_active", getattr(self.instance, "is_active", True))
+        errors = {}
+        if student and subject:
+            if student.class_section.department_id != subject.department_id:
+                errors["subject"] = "Student and subject must belong to the same department."
+            elif student.class_section.semester_id != subject.semester_id:
+                errors["subject"] = "Student and subject must belong to the same semester."
+        if is_active and student and not student.is_active:
+            errors["student"] = "An inactive student cannot have an active enrollment."
+        if is_active and subject and not subject.is_active:
+            errors["subject"] = "An inactive subject cannot have an active enrollment."
+        if student and subject:
+            duplicate = StudentSubjectEnrollment.objects.filter(student=student, subject=subject)
+            if self.instance:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                errors["subject"] = "This student is already enrolled in the subject."
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
