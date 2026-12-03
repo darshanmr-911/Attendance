@@ -59,6 +59,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final query = AttendanceRosterQuery(
             assignmentId: assignment.id,
             classSectionId: assignment.classSectionId,
+            subjectId: assignment.subjectId,
             date: _selectedDate,
           );
           final roster = ref.watch(attendanceRosterProvider(query));

@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.assignments.models import TeachingAssignment
-from apps.people.models import Student
+from apps.people.models import Student, StudentSubjectEnrollment
 
 from .models import AttendanceRecord
 
@@ -45,6 +45,12 @@ class AttendanceBatchSerializer(serializers.Serializer):
             elif student.class_section_id != assignment.class_section_id:
                 record_errors[index] = {
                     "student": "Student must belong to the assigned class."
+                }
+            elif not StudentSubjectEnrollment.objects.filter(
+                student=student, subject=assignment.subject, is_active=True
+            ).exists():
+                record_errors[index] = {
+                    "student": "Student must have an active enrollment in the assigned subject."
                 }
 
         already_recorded = AttendanceRecord.objects.filter(

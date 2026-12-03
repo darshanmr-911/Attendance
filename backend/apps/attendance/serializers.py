@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.people.models import StudentSubjectEnrollment
+
 from .models import AttendanceRecord
 
 
@@ -26,6 +28,10 @@ class AttendanceRecordSerializer(serializers.ModelSerializer):
             errors["student"] = "Attendance cannot be recorded for an inactive student."
         if assignment and student and student.class_section_id != assignment.class_section_id:
             errors["student"] = "Student must belong to the assigned class."
+        if assignment and student and not StudentSubjectEnrollment.objects.filter(
+            student=student, subject=assignment.subject, is_active=True
+        ).exists():
+            errors["student"] = "Student must have an active enrollment in the assigned subject."
         if assignment and date:
             semester = assignment.class_section.semester
             if not semester.start_date <= date <= semester.end_date:

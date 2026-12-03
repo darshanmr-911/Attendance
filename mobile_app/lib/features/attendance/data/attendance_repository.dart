@@ -27,11 +27,13 @@ class AttendanceRosterQuery {
   const AttendanceRosterQuery({
     required this.assignmentId,
     required this.classSectionId,
+    required this.subjectId,
     required this.date,
   });
 
   final int assignmentId;
   final int classSectionId;
+  final int subjectId;
   final DateTime date;
 
   String get dateParameter =>
@@ -44,10 +46,11 @@ class AttendanceRosterQuery {
       other is AttendanceRosterQuery &&
       other.assignmentId == assignmentId &&
       other.classSectionId == classSectionId &&
+      other.subjectId == subjectId &&
       other.dateParameter == dateParameter;
 
   @override
-  int get hashCode => Object.hash(assignmentId, classSectionId, dateParameter);
+  int get hashCode => Object.hash(assignmentId, classSectionId, subjectId, dateParameter);
 }
 
 class TeachingAssignment {
@@ -149,7 +152,10 @@ class AttendanceRepository {
     final responses = await Future.wait([
       _dio.get<Object?>(
         '/people/students/',
-        queryParameters: {'class_section': query.classSectionId},
+        queryParameters: {
+          'class_section': query.classSectionId,
+          'subject': query.subjectId,
+        },
       ),
       _dio.get<Object?>(
         '/attendance/records/',

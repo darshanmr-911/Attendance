@@ -49,14 +49,22 @@ class StudentViewSet(ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.is_superuser or user.role == User.Role.HOD:
-            return self.queryset
-        if user.role == User.Role.TEACHER:
-            return self.queryset.filter(
+            queryset = self.queryset
+        elif user.role == User.Role.TEACHER:
+            queryset = self.queryset.filter(
                 class_section__teaching_assignments__teacher__user=user,
                 class_section__teaching_assignments__teacher__is_active=True,
                 class_section__teaching_assignments__is_active=True,
             ).distinct()
-        return self.queryset.none()
+        else:
+            return self.queryset.none()
+        subject_id = self.request.query_params.get("subject")
+        if subject_id:
+            queryset = queryset.filter(
+                subject_enrollments__subject_id=subject_id,
+                subject_enrollments__is_active=True,
+            )
+        return queryset
 
     def get_serializer_class(self):
         user = self.request.user

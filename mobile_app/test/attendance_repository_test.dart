@@ -62,6 +62,7 @@ void main() {
     final adapter = _MockAdapter((options) {
       if (options.path == '/people/students/') {
         expect(options.queryParameters['class_section'], 3);
+        expect(options.queryParameters['subject'], 5);
         return [
           {
             'id': 11,
@@ -88,6 +89,7 @@ void main() {
     final query = AttendanceRosterQuery(
       assignmentId: 9,
       classSectionId: 3,
+      subjectId: 5,
       date: DateTime(2026, 9, 15),
     );
 
@@ -105,6 +107,7 @@ void main() {
     final query = AttendanceRosterQuery(
       assignmentId: 9,
       classSectionId: 3,
+      subjectId: 5,
       date: DateTime(2026, 9, 15),
     );
     const roster = [

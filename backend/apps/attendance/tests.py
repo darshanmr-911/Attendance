@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 from apps.academics.models import AcademicYear, ClassSection, Department, Semester, Subject
 from apps.assignments.models import TeachingAssignment
 from apps.attendance.models import AttendanceRecord
-from apps.people.models import Student, TeacherProfile
+from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
 
 User = get_user_model()
 
@@ -51,6 +51,7 @@ class AttendanceRecordApiTests(APITestCase):
             student_id="STU-1001", class_section=self.class_section,
             roll_number="01", full_name="Student One"
         )
+        StudentSubjectEnrollment.objects.create(student=self.student, subject=self.subject)
         self.url = "/api/v1/attendance/records/"
         self.payload = {
             "assignment": self.assignment.pk,
@@ -141,6 +142,35 @@ class AttendanceRecordApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_student_without_active_subject_enrollment_cannot_receive_attendance(self):
+        un_enrolled = Student.objects.create(
+            student_id="STU-ENROLL-1", class_section=self.class_section,
+            roll_number="02", full_name="Unenrolled Student"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            self.url, {**self.payload, "student": un_enrolled.pk}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_student_roster_can_be_filtered_to_subject_enrollments(self):
+        un_enrolled = Student.objects.create(
+            student_id="STU-ENROLL-2", class_section=self.class_section,
+            roll_number="02", full_name="Unenrolled Student"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(
+            f"/api/v1/people/students/?class_section={self.class_section.pk}&subject={self.subject.pk}"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in response.data], [self.student.pk])
+        self.assertNotIn(un_enrolled.pk, [item["id"] for item in response.data])
 
     def test_attendance_outside_semester_is_rejected(self):
         self.client.force_authenticate(self.teacher_user)
@@ -233,6 +263,7 @@ class AttendanceRecordApiTests(APITestCase):
             student_id="STU-1002", class_section=self.class_section,
             roll_number="02", full_name="Student Two"
         )
+        StudentSubjectEnrollment.objects.create(student=second_student, subject=self.subject)
         self.client.force_authenticate(self.teacher_user)
 
         response = self.client.post(
@@ -285,6 +316,26 @@ class AttendanceRecordApiTests(APITestCase):
                     {"student": self.student.pk, "status": "present"},
                     {"student": other_student.pk, "status": "absent"},
                 ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_batch_rejects_student_without_active_subject_enrollment(self):
+        un_enrolled = Student.objects.create(
+            student_id="STU-ENROLL-3", class_section=self.class_section,
+            roll_number="02", full_name="Unenrolled Student"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "assignment": self.assignment.pk,
+                "date": "2026-09-15",
+                "records": [{"student": un_enrolled.pk, "status": "present"}],
             },
             format="json",
         )

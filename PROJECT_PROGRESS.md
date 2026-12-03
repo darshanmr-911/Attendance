@@ -24,13 +24,13 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add Flutter class attendance entry, correction, and shortage review for assigned classes.
 - [x] Add filtered teacher/HOD attendance reports with JSON summaries and CSV export.
 - [x] Add HOD-managed student/subject enrollments with term validation and teacher-scoped reads.
+- [x] Scope attendance rosters by subject enrollment and require active enrollment for attendance entry.
 
 ## Remaining work
 
 - [ ] Public dashboard with aggregate-only statistics, recent activity, and notification counts; make no private records public.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
-- [ ] Apply enrollment records to attendance roster/entry validation; add attendance audit history beyond current record updates.
-- [ ] Attendance audit history and broader dashboard aggregates.
+- [ ] Add attendance audit history beyond current record updates and broader dashboard aggregates.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
 - [ ] Add PDF and Excel exports and broader daily/monthly/student/subject/class/department report views.
 - [ ] Add Flutter profile-aware dashboard summaries, management screens, search, and broader responsive navigation.
@@ -39,11 +39,11 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Verification baseline
 
-- Django `manage.py check`: passed after enrollment changes.
-- Django `manage.py makemigrations --check --dry-run`: no model/migration drift.
-- Django `manage.py test`: 61 tests passed, including enrollment term validation, duplicate rejection, and teacher scoping.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 12 tests passed, including JWT requests, roster loading, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
-- SMS delivery, PDF/Excel exports, and enrollment-aware attendance rosters remain unimplemented; assigned teachers currently see the full class roster.
+- Django `manage.py check`: passed after enrollment-aware attendance changes.
+- Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
+- Django `manage.py test`: 64 tests passed, including active enrollment enforcement for single and batch entry and subject-filtered roster reads.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 12 tests passed, including subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- SMS delivery and PDF/Excel exports remain unimplemented.
 
 ## Known repository and security issues
 
@@ -52,8 +52,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Apply student/subject enrollments to attendance rosters, then build aggregate dashboard summaries.
+Build aggregate dashboard summaries, then add attendance audit history.
 
 ## Latest published commit
 
-`3b53ded feat: add scoped attendance reports and CSV export` — pushed to `origin/main` before this enrollment change.
+`4076b43 feat: add student subject enrollments` — pushed to `origin/main` before this attendance integration.
