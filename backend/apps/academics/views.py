@@ -3,8 +3,14 @@ from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.permissions import IsHOD, IsHODOrTeacher
 
-from .models import AcademicYear, Department, Semester
-from .serializers import AcademicYearSerializer, DepartmentSerializer, SemesterSerializer
+from .models import AcademicYear, ClassSection, Department, Semester, Subject
+from .serializers import (
+    AcademicYearSerializer,
+    ClassSectionSerializer,
+    DepartmentSerializer,
+    SemesterSerializer,
+    SubjectSerializer,
+)
 
 
 class HODManagedViewSet(ModelViewSet):
@@ -36,3 +42,17 @@ class AcademicYearViewSet(HODManagedViewSet):
 class SemesterViewSet(HODManagedViewSet):
     queryset = Semester.objects.select_related("academic_year").all()
     serializer_class = SemesterSerializer
+
+
+class ClassSectionViewSet(HODManagedViewSet):
+    queryset = ClassSection.objects.select_related(
+        "department", "academic_year", "semester"
+    ).all()
+    serializer_class = ClassSectionSerializer
+    filterset_fields = ("department", "academic_year", "semester", "is_active")
+
+
+class SubjectViewSet(HODManagedViewSet):
+    queryset = Subject.objects.select_related("department", "semester").all()
+    serializer_class = SubjectSerializer
+    filterset_fields = ("department", "semester", "is_active")

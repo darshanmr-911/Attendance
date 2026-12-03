@@ -2,7 +2,7 @@
 
 ## Phase 1 boundaries
 
-The backend exposes a versioned REST API under `/api/v1/`. Django settings are split into shared, development, and production modules. The authentication app owns the custom UUID user model, HOD/teacher roles, reusable permissions, and JWT endpoints; the health app owns the unauthenticated health check; the academics app owns department, academic year, and semester records with HOD-managed endpoints. Class, subject, people management, attendance, reports, and SMS are still to be implemented.
+The backend exposes a versioned REST API under `/api/v1/`. Django settings are split into shared, development, and production modules. The authentication app owns the custom UUID user model, HOD/teacher roles, reusable permissions, and JWT endpoints; the health app owns the unauthenticated health check; the academics app owns department, academic year, semester, class/section, and subject records. HODs manage those records, while authenticated teachers can read them. Student/teacher accounts, assignments, attendance, reports, and SMS are still to be implemented.
 
 The Flutter app separates reusable configuration, networking, secure storage, and exceptions under `lib/core/`. Authentication UI/state lives under `lib/features/authentication/`; GoRouter redirects between login and the dashboard based on the asynchronous authentication state. The dashboard loads the signed-in user's profile and API health status; attendance and background notifications remain unavailable until the backend provides attendance events and notification rules.
 

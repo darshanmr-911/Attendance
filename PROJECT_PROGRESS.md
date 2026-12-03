@@ -13,13 +13,14 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Restore backend source and docs to the Attendance root and remove the tracked environment file from the current tree.
 - [x] Add HOD/teacher roles, profile role output, and reusable backend permission classes.
 - [x] Add HOD-managed department, academic year, and semester APIs with date and uniqueness validation.
+- [x] Add HOD-managed class/section and subject APIs linked to academic records.
 
 ## Remaining work
 
 - [ ] Resolve repository layout: `mobile_app/` is a nested Git repository with a different origin and divergent history; root tracks only its gitlink and has no `.gitmodules` mapping. Keep all published work in `Attendance`.
 - [ ] Public dashboard with aggregate-only statistics, recent activity, and notification counts; make no private records public.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
-- [ ] Class, section, subject, student, teacher, and assignment management.
+- [ ] Student, teacher, and class/subject assignment management.
 - [ ] Attendance entry and editing with duplicate protection, history, status validation, threshold configuration, calculations, and shortage alerts.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
 - [ ] Daily/monthly/student/subject/class/department/shortage reports and PDF, Excel, and CSV exports.
@@ -29,11 +30,11 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Verification baseline
 
-- Django `manage.py check`: passed after academic management changes.
-- Django `manage.py makemigrations --check --dry-run`: no model/migration drift after academic management changes.
-- Django `manage.py test`: 22 tests passed, including academic API access, date validation, delete protection, and HOD/teacher roles.
+- Django `manage.py check`: passed after class and subject management changes.
+- Django `manage.py makemigrations --check --dry-run`: no model/migration drift after class and subject management changes.
+- Django `manage.py test`: 25 tests passed, including academic API access, class/subject validation, and HOD/teacher roles.
 - Flutter checks and platform builds: not run in this session.
-- Student, teacher, class, subject, attendance, SMS delivery, and report export workflows remain unimplemented. HOD/teacher permissions are applied to the department and academic period endpoints.
+- Student, teacher, assignment, attendance, SMS delivery, and report export workflows remain unimplemented. HOD/teacher permissions are applied to the academic structure endpoints.
 
 ## Known repository and security issues
 
@@ -42,8 +43,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add class and subject models linked to departments and academic periods, then continue with student, teacher, and assignment APIs.
+Add student and teacher records with department scope and HOD-managed APIs, then link teachers and students to classes and subjects.
 
 ## Latest published commit
 
-`f9abb7e feat: add HOD and teacher role permissions` — pushed to `origin/main`.
+`519a059 feat: add department and academic period management` — pushed to `origin/main`.

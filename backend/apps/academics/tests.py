@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import AcademicYear, Department, Semester
+from .models import AcademicYear, ClassSection, Department, Semester, Subject
 
 User = get_user_model()
 
@@ -163,3 +163,126 @@ class AcademicManagementApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(AcademicYear.objects.filter(pk=year.pk).exists())
+
+    def test_hod_can_create_class_section_and_subject(self):
+        department = Department.objects.create(name="Computer Science", code="CSE")
+        year = AcademicYear.objects.create(
+            name="2026-27",
+            start_date=date(2026, 6, 1),
+            end_date=date(2027, 5, 31),
+        )
+        semester = Semester.objects.create(
+            academic_year=year,
+            number=1,
+            name="Semester 1",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 11, 30),
+        )
+        self.client.force_authenticate(self.hod)
+
+        class_response = self.client.post(
+            "/api/v1/academics/classes/",
+            {
+                "department": department.pk,
+                "academic_year": year.pk,
+                "semester": semester.pk,
+                "name": "BSc Computer Science",
+                "section": "A",
+                "capacity": 60,
+            },
+            format="json",
+        )
+        subject_response = self.client.post(
+            "/api/v1/academics/subjects/",
+            {
+                "department": department.pk,
+                "semester": semester.pk,
+                "code": "CS101",
+                "name": "Programming Fundamentals",
+                "credits": 4,
+            },
+            format="json",
+        )
+
+        self.assertEqual(class_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(subject_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(ClassSection.objects.count(), 1)
+        self.assertEqual(Subject.objects.count(), 1)
+
+    def test_class_section_rejects_a_semester_from_another_year(self):
+        department = Department.objects.create(name="Computer Science", code="CSE")
+        first_year = AcademicYear.objects.create(
+            name="2025-26",
+            start_date=date(2025, 6, 1),
+            end_date=date(2026, 5, 31),
+        )
+        second_year = AcademicYear.objects.create(
+            name="2026-27",
+            start_date=date(2026, 6, 1),
+            end_date=date(2027, 5, 31),
+        )
+        semester = Semester.objects.create(
+            academic_year=first_year,
+            number=1,
+            name="Semester 1",
+            start_date=date(2025, 6, 1),
+            end_date=date(2025, 11, 30),
+        )
+        self.client.force_authenticate(self.hod)
+
+        response = self.client.post(
+            "/api/v1/academics/classes/",
+            {
+                "department": department.pk,
+                "academic_year": second_year.pk,
+                "semester": semester.pk,
+                "name": "BSc Computer Science",
+                "section": "A",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_class_capacity_and_subject_credits_must_be_positive(self):
+        department = Department.objects.create(name="Computer Science", code="CSE")
+        year = AcademicYear.objects.create(
+            name="2026-27",
+            start_date=date(2026, 6, 1),
+            end_date=date(2027, 5, 31),
+        )
+        semester = Semester.objects.create(
+            academic_year=year,
+            number=1,
+            name="Semester 1",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 11, 30),
+        )
+        self.client.force_authenticate(self.hod)
+
+        class_response = self.client.post(
+            "/api/v1/academics/classes/",
+            {
+                "department": department.pk,
+                "academic_year": year.pk,
+                "semester": semester.pk,
+                "name": "BSc Computer Science",
+                "section": "A",
+                "capacity": 0,
+            },
+            format="json",
+        )
+        subject_response = self.client.post(
+            "/api/v1/academics/subjects/",
+            {
+                "department": department.pk,
+                "semester": semester.pk,
+                "code": "CS101",
+                "name": "Programming Fundamentals",
+                "credits": 0,
+            },
+            format="json",
+        )
+
+        self.assertEqual(class_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(subject_response.status_code, status.HTTP_400_BAD_REQUEST)

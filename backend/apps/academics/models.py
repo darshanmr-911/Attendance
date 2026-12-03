@@ -74,3 +74,66 @@ class Semester(TimeStampedModel):
 
     def __str__(self):
         return f"{self.academic_year} — {self.name}"
+
+
+class ClassSection(TimeStampedModel):
+    department = models.ForeignKey(
+        Department, on_delete=models.PROTECT, related_name="class_sections"
+    )
+    academic_year = models.ForeignKey(
+        AcademicYear, on_delete=models.PROTECT, related_name="class_sections"
+    )
+    semester = models.ForeignKey(
+        Semester, on_delete=models.PROTECT, related_name="class_sections"
+    )
+    name = models.CharField(max_length=80)
+    section = models.CharField(max_length=12)
+    capacity = models.PositiveSmallIntegerField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("department__name", "name", "section")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("department", "academic_year", "semester", "name", "section"),
+                name="unique_class_section_per_term",
+            ),
+            models.CheckConstraint(
+                condition=Q(capacity__isnull=True) | Q(capacity__gte=1),
+                name="class_section_capacity_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.department.code} — {self.name} {self.section}"
+
+
+class Subject(TimeStampedModel):
+    department = models.ForeignKey(
+        Department, on_delete=models.PROTECT, related_name="subjects"
+    )
+    semester = models.ForeignKey(
+        Semester, on_delete=models.PROTECT, related_name="subjects"
+    )
+    code = models.CharField(max_length=24)
+    name = models.CharField(max_length=120)
+    credits = models.PositiveSmallIntegerField(default=3)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("department__name", "semester__number", "name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("department", "code"), name="unique_subject_code_per_department"
+            ),
+            models.UniqueConstraint(
+                fields=("department", "semester", "name"),
+                name="unique_subject_name_per_term",
+            ),
+            models.CheckConstraint(
+                condition=Q(credits__gte=1), name="subject_credits_positive"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"

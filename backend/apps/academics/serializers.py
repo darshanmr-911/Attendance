@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import AcademicYear, Department, Semester
+from .models import AcademicYear, ClassSection, Department, Semester, Subject
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
@@ -63,6 +63,81 @@ class SemesterSerializer(serializers.ModelSerializer):
             errors["start_date"] = "Semester must start within its academic year."
         if academic_year and end_date and end_date > academic_year.end_date:
             errors["end_date"] = "Semester must end within its academic year."
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+class ClassSectionSerializer(serializers.ModelSerializer):
+    capacity = serializers.IntegerField(
+        min_value=1, max_value=32767, allow_null=True, required=False
+    )
+
+    class Meta:
+        model = ClassSection
+        fields = (
+            "id", "department", "academic_year", "semester", "name", "section",
+            "capacity", "is_active", "created_at", "updated_at"
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        department = attrs.get("department", getattr(self.instance, "department", None))
+        academic_year = attrs.get(
+            "academic_year", getattr(self.instance, "academic_year", None)
+        )
+        semester = attrs.get("semester", getattr(self.instance, "semester", None))
+        errors = {}
+        if semester and academic_year and semester.academic_year_id != academic_year.pk:
+            errors["semester"] = "Semester must belong to the selected academic year."
+        if all((department, academic_year, semester)):
+            duplicate = ClassSection.objects.filter(
+                department=department,
+                academic_year=academic_year,
+                semester=semester,
+                name=attrs.get("name", getattr(self.instance, "name", None)),
+                section=attrs.get("section", getattr(self.instance, "section", None)),
+            )
+            if self.instance:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                errors["section"] = "This class and section already exists for the selected term."
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+class SubjectSerializer(serializers.ModelSerializer):
+    credits = serializers.IntegerField(min_value=1, max_value=32767, required=False)
+
+    class Meta:
+        model = Subject
+        fields = (
+            "id", "department", "semester", "code", "name", "credits", "is_active",
+            "created_at", "updated_at"
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        department = attrs.get("department", getattr(self.instance, "department", None))
+        semester = attrs.get("semester", getattr(self.instance, "semester", None))
+        code = attrs.get("code", getattr(self.instance, "code", None))
+        name = attrs.get("name", getattr(self.instance, "name", None))
+        errors = {}
+        if department and code:
+            same_code = Subject.objects.filter(department=department, code=code)
+            if self.instance:
+                same_code = same_code.exclude(pk=self.instance.pk)
+            if same_code.exists():
+                errors["code"] = "This subject code is already used in the department."
+        if department and semester and name:
+            same_name = Subject.objects.filter(
+                department=department, semester=semester, name=name
+            )
+            if self.instance:
+                same_name = same_name.exclude(pk=self.instance.pk)
+            if same_name.exists():
+                errors["name"] = "This subject name is already used for the term."
         if errors:
             raise serializers.ValidationError(errors)
         return attrs

@@ -85,6 +85,12 @@ create, update, or delete them.
 - `/api/v1/academics/departments/` — department name, code, description, and active state.
 - `/api/v1/academics/academic-years/` — academic year date range and current-year flag. At most one year can be current.
 - `/api/v1/academics/semesters/` — semester number and date range within its academic year.
+- `/api/v1/academics/classes/` — department, academic year, semester, class name, section, and optional capacity. The semester must belong to the selected year.
+- `/api/v1/academics/subjects/` — department, semester, subject code, name, and credit count.
+
+Class lists can be filtered by department, academic year, semester, and active state.
+Subject lists can be filtered by department, semester, and active state. An
+academic year with semesters cannot be deleted until its semesters are removed.
 
 ## API schema
 
