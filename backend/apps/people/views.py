@@ -1,4 +1,5 @@
 from django.db.models import F
+from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
@@ -60,10 +61,19 @@ class StudentViewSet(ModelViewSet):
             return self.queryset.none()
         subject_id = self.request.query_params.get("subject")
         if subject_id:
+            if not subject_id.isdecimal() or int(subject_id) < 1:
+                raise ValidationError({"subject": "Must be a valid subject ID."})
             queryset = queryset.filter(
                 subject_enrollments__subject_id=subject_id,
                 subject_enrollments__is_active=True,
             )
+            if not user.is_superuser and user.role == User.Role.TEACHER:
+                queryset = queryset.filter(
+                    class_section__teaching_assignments__teacher__user=user,
+                    class_section__teaching_assignments__subject_id=subject_id,
+                    class_section__teaching_assignments__teacher__is_active=True,
+                    class_section__teaching_assignments__is_active=True,
+                )
         return queryset
 
     def get_serializer_class(self):

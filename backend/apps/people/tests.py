@@ -229,3 +229,47 @@ class PeopleManagementApiTests(APITestCase):
         self.assertEqual(listing.status_code, status.HTTP_200_OK)
         self.assertEqual([item["id"] for item in listing.data], [enrollment.pk])
         self.assertEqual(write.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_teacher_student_subject_filter_requires_matching_active_assignment(self):
+        class_section = self.create_class_section()
+        profile = TeacherProfile.objects.create(
+            user=self.teacher, department=self.department, employee_id="EMP-3002"
+        )
+        student = Student.objects.create(
+            student_id="STU-3004", class_section=class_section,
+            roll_number="04", full_name="Student",
+        )
+        assigned_subject = Subject.objects.create(
+            department=self.department, semester=class_section.semester,
+            code="CSE103", name="Algorithms",
+        )
+        unassigned_subject = Subject.objects.create(
+            department=self.department, semester=class_section.semester,
+            code="CSE104", name="Networks",
+        )
+        StudentSubjectEnrollment.objects.create(student=student, subject=assigned_subject)
+        StudentSubjectEnrollment.objects.create(student=student, subject=unassigned_subject)
+        TeachingAssignment.objects.create(
+            teacher=profile, class_section=class_section, subject=assigned_subject
+        )
+        self.client.force_authenticate(self.teacher)
+
+        assigned = self.client.get(
+            "/api/v1/people/students/", {"subject": assigned_subject.pk}
+        )
+        unassigned = self.client.get(
+            "/api/v1/people/students/", {"subject": unassigned_subject.pk}
+        )
+
+        self.assertEqual(assigned.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in assigned.data], [student.pk])
+        self.assertEqual(unassigned.status_code, status.HTTP_200_OK)
+        self.assertEqual(unassigned.data, [])
+
+    def test_student_subject_filter_rejects_malformed_subject_id(self):
+        self.client.force_authenticate(self.teacher)
+
+        response = self.client.get("/api/v1/people/students/", {"subject": "invalid"})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("subject", response.data)
