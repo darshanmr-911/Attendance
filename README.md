@@ -55,6 +55,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Immutable attendance audit history for individual and batch writes, with HOD-wide and teacher-own-action access
 - Role-scoped aggregate dashboard summaries with recent daily activity and 12-month attendance trends in the API and Flutter dashboard
 - Configurable Twilio parent SMS alerts for absence and attendance shortage, with idempotent history and bounded retries
+- HOD and teacher Flutter access to scoped parent SMS delivery history
 - Student/subject enrollment management and enrollment-aware attendance rosters
 - Flutter login form, secure token storage, role-aware dashboard, HOD student/teacher/academic setup and assignment management, class attendance entry/correction, shortage review, and attendance history
 
