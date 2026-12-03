@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
 from apps.assignments.models import TeachingAssignment
+from apps.notifications.services import queue_absence_notification
 
 from .audit import attendance_snapshot
 from .bulk_serializers import AttendanceBatchSerializer
@@ -72,6 +73,8 @@ class AttendanceBatchView(APIView):
                     for record in records
                 ]
             )
+            for record in records:
+                queue_absence_notification(record)
         return Response(
             AttendanceRecordSerializer(records, many=True).data,
             status=201,

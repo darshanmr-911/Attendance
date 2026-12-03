@@ -1,0 +1,341 @@
+import json
+from datetime import date, timedelta
+from io import BytesIO
+from unittest.mock import MagicMock, Mock, patch
+from urllib.error import HTTPError
+from urllib.parse import parse_qs
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.academics.models import AcademicYear, ClassSection, Department, Semester, Subject
+from apps.assignments.models import TeachingAssignment
+from apps.attendance.models import AttendanceRecord
+from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
+
+from .models import SmsNotification
+from .providers import SmsProviderError, TwilioSmsProvider
+from .services import (
+    queue_absence_notification,
+    queue_attendance_shortage_notifications,
+    retry_due_sms_notifications,
+    send_sms_notification,
+)
+
+User = get_user_model()
+
+
+class TwilioProviderTests(TestCase):
+    @override_settings(
+        TWILIO_ACCOUNT_SID="AC123",
+        TWILIO_AUTH_TOKEN="test-token",
+        TWILIO_FROM_NUMBER="+15550001111",
+        SMS_REQUEST_TIMEOUT=3,
+    )
+    @patch("apps.notifications.providers.urlopen")
+    def test_twilio_provider_sends_form_and_requires_provider_message_id(
+        self, mock_urlopen
+    ):
+        response = MagicMock(status=201)
+        response.read.return_value = json.dumps(
+            {"sid": "SM123", "status": "queued"}
+        ).encode()
+        response.__enter__.return_value = response
+        mock_urlopen.return_value = response
+
+        message_id, result = TwilioSmsProvider().send(
+            "+919876543210", "Student was absent"
+        )
+
+        request = mock_urlopen.call_args.args[0]
+        form = parse_qs(request.data.decode())
+        self.assertEqual(message_id, "SM123")
+        self.assertEqual(result["status"], "queued")
+        self.assertEqual(form["To"], ["+919876543210"])
+        self.assertEqual(form["From"], ["+15550001111"])
+        self.assertEqual(form["Body"], ["Student was absent"])
+        self.assertEqual(mock_urlopen.call_args.kwargs["timeout"], 3)
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID="AC123",
+        TWILIO_AUTH_TOKEN="test-token",
+        TWILIO_FROM_NUMBER="+15550001111",
+    )
+    @patch("apps.notifications.providers.urlopen")
+    def test_twilio_rejection_is_reported_as_provider_failure(self, mock_urlopen):
+        mock_urlopen.side_effect = HTTPError(
+            "https://api.twilio.com/messages", 400, "bad request", {},
+            BytesIO(b'{"message":"Invalid To number"}'),
+        )
+
+        with self.assertRaises(SmsProviderError) as raised:
+            TwilioSmsProvider().send("invalid", "body")
+
+        self.assertEqual(raised.exception.response["message"], "Invalid To number")
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID="AC123",
+        TWILIO_AUTH_TOKEN="test-token",
+        TWILIO_FROM_NUMBER="+15550001111",
+    )
+    @patch("apps.notifications.providers.urlopen")
+    def test_twilio_response_without_message_id_is_not_accepted(self, mock_urlopen):
+        response = MagicMock(status=201)
+        response.read.return_value = b'{"status":"queued"}'
+        response.__enter__.return_value = response
+        mock_urlopen.return_value = response
+
+        with self.assertRaises(SmsProviderError):
+            TwilioSmsProvider().send("+919876543210", "Absent")
+
+
+class SmsNotificationServiceTests(TestCase):
+    def setUp(self):
+        self.department = Department.objects.create(name="Computer Science", code="CSE")
+        self.year = AcademicYear.objects.create(
+            name="2026-27", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31)
+        )
+        today = timezone.localdate()
+        self.semester = Semester.objects.create(
+            academic_year=self.year,
+            number=1,
+            name="Semester 1",
+            start_date=date(today.year, 1, 1),
+            end_date=date(today.year, 12, 31),
+        )
+        self.class_section = ClassSection.objects.create(
+            department=self.department,
+            academic_year=self.year,
+            semester=self.semester,
+            name="BSc Computer Science",
+            section="A",
+        )
+        self.subject = Subject.objects.create(
+            department=self.department,
+            semester=self.semester,
+            code="CS101",
+            name="Programming",
+        )
+        teacher_user = User.objects.create_user(
+            email="teacher@example.com", full_name="Teacher", password="test-pass"
+        )
+        self.teacher = TeacherProfile.objects.create(
+            user=teacher_user, department=self.department, employee_id="EMP-1"
+        )
+        self.assignment = TeachingAssignment.objects.create(
+            teacher=self.teacher, class_section=self.class_section, subject=self.subject
+        )
+        self.student = Student.objects.create(
+            student_id="STU-1",
+            class_section=self.class_section,
+            roll_number="01",
+            full_name="Student One",
+            guardian_phone="+919876543210",
+        )
+        StudentSubjectEnrollment.objects.create(
+            student=self.student, subject=self.subject
+        )
+        self.absence = AttendanceRecord.objects.create(
+            assignment=self.assignment,
+            student=self.student,
+            date=timezone.localdate(),
+            status=AttendanceRecord.Status.ABSENT,
+        )
+
+    @override_settings(
+        SMS_ABSENCE_NOTIFICATIONS_ENABLED=True,
+        SMS_MAX_ATTEMPTS=3,
+    )
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_absence_notification_is_created_once_and_marked_sent_on_confirmation(
+        self, get_provider
+    ):
+        provider = Mock()
+        provider.send.return_value = ("SM-ABSENT", {"sid": "SM-ABSENT", "status": "queued"})
+        get_provider.return_value = provider
+
+        with self.captureOnCommitCallbacks(execute=True):
+            notification = queue_absence_notification(self.absence)
+            duplicate = queue_absence_notification(self.absence)
+
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, SmsNotification.Status.SENT)
+        self.assertEqual(notification.provider_message_id, "SM-ABSENT")
+        self.assertEqual(notification.attempt_count, 1)
+        self.assertEqual(duplicate.pk, notification.pk)
+        self.assertEqual(SmsNotification.objects.count(), 1)
+        provider.send.assert_called_once_with(
+            "+919876543210", "AttendAlert: Student One was marked absent for Programming on "
+            f"{self.absence.date:%d %b %Y}."
+        )
+
+    @override_settings(SMS_ABSENCE_NOTIFICATIONS_ENABLED=True)
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_invalid_parent_number_is_recorded_without_attempting_delivery(self, get_provider):
+        self.student.guardian_phone = "not-a-phone"
+        self.student.save(update_fields=("guardian_phone",))
+
+        notification = queue_absence_notification(self.absence)
+
+        self.assertEqual(notification.status, SmsNotification.Status.FAILED)
+        self.assertEqual(notification.attempt_count, 0)
+        self.assertIsNone(notification.next_retry_at)
+        get_provider.assert_not_called()
+
+    @override_settings(SMS_ABSENCE_NOTIFICATIONS_ENABLED=True)
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_missing_parent_number_is_recorded_without_delivery(self, get_provider):
+        self.student.guardian_phone = ""
+        self.student.save(update_fields=("guardian_phone",))
+
+        notification = queue_absence_notification(self.absence)
+
+        self.assertEqual(notification.status, SmsNotification.Status.FAILED)
+        self.assertEqual(notification.last_error, "No guardian phone is recorded for this student.")
+        self.assertEqual(notification.attempt_count, 0)
+        get_provider.assert_not_called()
+
+    @override_settings(
+        SMS_ABSENCE_NOTIFICATIONS_ENABLED=True,
+        SMS_MAX_ATTEMPTS=2,
+        SMS_RETRY_INTERVAL_SECONDS=1,
+    )
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_failed_send_is_not_marked_sent_and_due_retry_can_succeed(self, get_provider):
+        notification = SmsNotification.objects.create(
+            student=self.student,
+            assignment=self.assignment,
+            attendance_record=self.absence,
+            notification_type=SmsNotification.Type.ABSENCE,
+            recipient=self.student.guardian_phone,
+            body="Absent",
+            idempotency_key="retry-test",
+        )
+        failed_provider = Mock()
+        failed_provider.send.side_effect = SmsProviderError(
+            "Provider unavailable", response={"error_code": 20429}
+        )
+        get_provider.return_value = failed_provider
+
+        first_attempt = send_sms_notification(notification.pk)
+        self.assertEqual(first_attempt.status, SmsNotification.Status.FAILED)
+        self.assertEqual(first_attempt.attempt_count, 1)
+        self.assertEqual(first_attempt.provider_message_id, "")
+        self.assertIsNotNone(first_attempt.next_retry_at)
+
+        SmsNotification.objects.filter(pk=notification.pk).update(
+            next_retry_at=timezone.now() - timedelta(seconds=1)
+        )
+        succeeding_provider = Mock()
+        succeeding_provider.send.return_value = ("SM-RETRY", {"sid": "SM-RETRY"})
+        get_provider.return_value = succeeding_provider
+
+        self.assertEqual(retry_due_sms_notifications(), 1)
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, SmsNotification.Status.SENT)
+        self.assertEqual(notification.attempt_count, 2)
+        self.assertEqual(notification.provider_message_id, "SM-RETRY")
+
+    @override_settings(SMS_ABSENCE_NOTIFICATIONS_ENABLED=True)
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_retry_command_recovers_a_pending_notification(self, get_provider):
+        notification = SmsNotification.objects.create(
+            student=self.student,
+            assignment=self.assignment,
+            notification_type=SmsNotification.Type.ABSENCE,
+            recipient=self.student.guardian_phone,
+            body="Absent",
+            idempotency_key="pending-recovery",
+        )
+        provider = Mock()
+        provider.send.return_value = ("SM-PENDING", {"sid": "SM-PENDING"})
+        get_provider.return_value = provider
+
+        self.assertEqual(retry_due_sms_notifications(), 1)
+        notification.refresh_from_db()
+        self.assertEqual(notification.status, SmsNotification.Status.SENT)
+        self.assertEqual(notification.attempt_count, 1)
+
+    @override_settings(
+        SMS_SHORTAGE_NOTIFICATIONS_ENABLED=True,
+        ATTENDANCE_SHORTAGE_THRESHOLD=75,
+    )
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_shortage_notification_is_idempotent_per_assignment_student_semester(
+        self, get_provider
+    ):
+        today = timezone.localdate()
+        AttendanceRecord.objects.create(
+            assignment=self.assignment,
+            student=self.student,
+            date=today - timedelta(days=1),
+            status=AttendanceRecord.Status.PRESENT,
+        )
+        provider = Mock()
+        provider.send.return_value = ("SM-SHORT", {"sid": "SM-SHORT", "status": "queued"})
+        get_provider.return_value = provider
+
+        with self.captureOnCommitCallbacks(execute=True):
+            first_count = queue_attendance_shortage_notifications()
+            second_count = queue_attendance_shortage_notifications()
+
+        self.assertEqual(first_count, 1)
+        self.assertEqual(second_count, 0)
+        self.assertEqual(
+            SmsNotification.objects.filter(
+                notification_type=SmsNotification.Type.SHORTAGE
+            ).count(),
+            1,
+        )
+        provider.send.assert_called_once()
+
+
+class SmsNotificationHistoryApiTests(APITestCase):
+    def test_teacher_history_is_limited_and_masks_parent_contact(self):
+        department = Department.objects.create(name="Computer Science", code="CSE")
+        year = AcademicYear.objects.create(
+            name="2026-27", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31)
+        )
+        semester = Semester.objects.create(
+            academic_year=year, number=1, name="Semester 1",
+            start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        class_section = ClassSection.objects.create(
+            department=department, academic_year=year, semester=semester,
+            name="BSc Computing", section="A",
+        )
+        subject = Subject.objects.create(
+            department=department, semester=semester, code="CS101", name="Programming"
+        )
+        teacher_user = User.objects.create_user(
+            email="teacher@example.com", full_name="Teacher", password="test-pass"
+        )
+        teacher = TeacherProfile.objects.create(
+            user=teacher_user, department=department, employee_id="EMP-1"
+        )
+        assignment = TeachingAssignment.objects.create(
+            teacher=teacher, class_section=class_section, subject=subject
+        )
+        student = Student.objects.create(
+            student_id="STU-1", class_section=class_section, roll_number="01",
+            full_name="Student One", guardian_phone="+919876543210",
+        )
+        SmsNotification.objects.create(
+            student=student, assignment=assignment,
+            notification_type=SmsNotification.Type.ABSENCE,
+            recipient=student.guardian_phone, body="Private message",
+            provider_response={"status": "queued", "to": student.guardian_phone},
+            idempotency_key="history-own",
+        )
+        self.client.force_authenticate(teacher_user)
+
+        response = self.client.get("/api/v1/notifications/sms/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["recipient"], "••••3210")
+        self.assertEqual(response.data[0]["provider_response"], {"status": "queued"})
+        self.assertNotIn("Private message", str(response.data))

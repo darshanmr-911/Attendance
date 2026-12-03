@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
 from apps.assignments.models import TeachingAssignment
+from apps.notifications.services import queue_absence_notification
 from .audit import attendance_snapshot, record_attendance_event
 from .models import AttendanceAuditEvent, AttendanceRecord
 from .serializers import AttendanceRecordSerializer
@@ -81,6 +82,7 @@ class AttendanceRecordViewSet(ModelViewSet):
                 actor=user,
                 action=AttendanceAuditEvent.Action.CREATED,
             )
+            queue_absence_notification(record)
 
     def perform_update(self, serializer):
         user = self.request.user
@@ -97,6 +99,13 @@ class AttendanceRecordViewSet(ModelViewSet):
                 action=AttendanceAuditEvent.Action.UPDATED,
                 old_values=old_values,
             )
+            if record.status == AttendanceRecord.Status.ABSENT and (
+                old_values["status"] != AttendanceRecord.Status.ABSENT
+                or old_values["student"] != record.student_id
+                or old_values["assignment"] != record.assignment_id
+                or old_values["date"] != record.date.isoformat()
+            ):
+                queue_absence_notification(record)
 
     def perform_destroy(self, instance):
         with transaction.atomic():

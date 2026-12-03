@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.attendance.apps.AttendanceConfig",
     "apps.reports.apps.ReportsConfig",
     "apps.dashboard.apps.DashboardConfig",
+    "apps.notifications.apps.NotificationsConfig",
 ]
 
 MIDDLEWARE = [
@@ -160,6 +161,23 @@ SECURE_REFERRER_POLICY = "same-origin"
 ATTENDANCE_SHORTAGE_THRESHOLD = int(os.getenv("ATTENDANCE_SHORTAGE_THRESHOLD", "75"))
 if not 0 <= ATTENDANCE_SHORTAGE_THRESHOLD <= 100:
     raise ValueError("ATTENDANCE_SHORTAGE_THRESHOLD must be between 0 and 100.")
+
+SMS_PROVIDER = os.getenv("SMS_PROVIDER", "twilio").strip().lower()
+SMS_ABSENCE_NOTIFICATIONS_ENABLED = env_bool("SMS_ABSENCE_NOTIFICATIONS_ENABLED")
+SMS_SHORTAGE_NOTIFICATIONS_ENABLED = env_bool("SMS_SHORTAGE_NOTIFICATIONS_ENABLED")
+SMS_REQUEST_TIMEOUT = float(os.getenv("SMS_REQUEST_TIMEOUT", "5"))
+SMS_MAX_ATTEMPTS = int(os.getenv("SMS_MAX_ATTEMPTS", "5"))
+SMS_RETRY_INTERVAL_SECONDS = int(os.getenv("SMS_RETRY_INTERVAL_SECONDS", "300"))
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "").strip()
+if SMS_REQUEST_TIMEOUT <= 0 or SMS_MAX_ATTEMPTS < 1 or SMS_RETRY_INTERVAL_SECONDS < 1:
+    raise ValueError("SMS timeout, attempts, and retry interval must be positive.")
+if SMS_ABSENCE_NOTIFICATIONS_ENABLED or SMS_SHORTAGE_NOTIFICATIONS_ENABLED:
+    if SMS_PROVIDER != "twilio":
+        raise ValueError("SMS_PROVIDER must be 'twilio' when SMS notifications are enabled.")
+    if not (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER):
+        raise ValueError("Twilio credentials and sender number are required when SMS notifications are enabled.")
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "AttendAlert API",

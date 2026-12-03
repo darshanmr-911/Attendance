@@ -16,6 +16,7 @@ urlpatterns = [
     path("api/<str:version>/attendance/", include("apps.attendance.urls")),
     path("api/<str:version>/reports/", include("apps.reports.urls")),
     path("api/<str:version>/dashboard/", include("apps.dashboard.urls")),
+    path("api/<str:version>/notifications/", include("apps.notifications.urls")),
     path("api/<str:version>/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/<str:version>/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path("api/<str:version>/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
