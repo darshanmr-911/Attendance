@@ -52,6 +52,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add Material 3 light/dark themes with a persisted preference and visible theme toggle.
 - [x] Make HSTS subdomain/preload settings opt-in and document production proxy and release checks.
 - [x] Add complete request/response/filter metadata to the OpenAPI schema and resolve schema-generation warnings.
+- [ ] Add push/PR CI jobs for Django checks, OpenAPI validation, backend tests, Flutter analysis/tests, and Android debug builds; verify the first GitHub Actions run.
 
 ## Verification baseline
 
@@ -72,7 +73,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add continuous integration for backend and Flutter checks on repository updates.
+Verify the new workflow on GitHub and investigate any runner-specific failures.
 
 ## Latest feature commit
 

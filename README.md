@@ -1,5 +1,7 @@
 # AttendAlert
 
+![AttendAlert CI](https://github.com/darshanmr-911/Attendance/actions/workflows/ci.yml/badge.svg?branch=main)
+
 AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, department-scoped HOD and assignment-scoped teacher access, academic setup, student and teacher APIs, attendance entry and shortage APIs, CSV/XLSX/PDF attendance exports, and configurable parent SMS notifications through Twilio.
 
 ## Technology
