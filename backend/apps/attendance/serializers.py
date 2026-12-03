@@ -20,6 +20,8 @@ class AttendanceRecordSerializer(serializers.ModelSerializer):
             errors["assignment"] = "Attendance can only be recorded for an active assignment."
         if assignment and not assignment.class_section.is_active:
             errors["assignment"] = "Attendance can only be recorded for an active class."
+        if assignment and not assignment.teacher.is_active:
+            errors["assignment"] = "Attendance can only be recorded for an active teacher."
         if student and not student.is_active:
             errors["student"] = "Attendance cannot be recorded for an inactive student."
         if assignment and student and student.class_section_id != assignment.class_section_id:

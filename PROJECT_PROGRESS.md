@@ -18,6 +18,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add HOD-managed class/subject teaching assignments and teacher-scoped roster reads.
 - [x] Add teacher-scoped daily attendance entry, status validation, semester date bounds, and duplicate prevention.
 - [x] Add attendance percentage and configurable shortage analytics scoped to teacher assignments.
+- [x] Add atomic bulk attendance entry for an assigned class session.
 
 ## Remaining work
 
@@ -36,7 +37,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after attendance changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after attendance changes.
-- Django `manage.py test`: 49 tests passed, including attendance entry, analytics, access scoping, date/class validation, and duplicate prevention.
+- Django `manage.py test`: 53 tests passed, including attendance entry, bulk validation, analytics, access scoping, date/class validation, and duplicate prevention.
 - Flutter checks and platform builds: not run in this session.
 - SMS delivery and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
 
@@ -47,8 +48,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Implement the HOD/teacher Flutter workflows against the backend APIs, starting with attendance entry and shortage review.
+Integrate the backend attendance entry and shortage APIs into Flutter.
 
 ## Latest published commit
 
-`614ddde feat: add teacher-scoped daily attendance` — pushed to `origin/main`.
+`584fc33 feat: add attendance shortage analytics` — pushed to `origin/main`.

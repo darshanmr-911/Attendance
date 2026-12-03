@@ -118,6 +118,12 @@ accept new records. A student can have at most one record per assignment per day
 the database also enforces this uniqueness. List endpoints support filters for
 assignment, student, date, and status.
 
+Teachers can submit one class session through
+`POST /api/v1/attendance/records/batch/` with an assignment, date, and a non-empty
+array of student/status/note entries. The endpoint validates every entry before
+creating any records; invalid students or duplicate entries reject the whole
+batch without partial writes.
+
 `GET /api/v1/attendance/analytics/shortages/` reports students below the
 configured attendance threshold by class, subject, and assignment. Present and
 late count as attended; absent counts toward eligible sessions; excused records

@@ -1,8 +1,9 @@
-from rest_framework.viewsets import ModelViewSet
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
+from apps.assignments.models import TeachingAssignment
 from .models import AttendanceRecord
 from .serializers import AttendanceRecordSerializer
 
@@ -10,6 +11,31 @@ from .serializers import AttendanceRecordSerializer
 class AttendanceRecordViewSet(ModelViewSet):
     serializer_class = AttendanceRecordSerializer
     filterset_fields = ("assignment", "student", "date", "status")
+
+    def _check_assignment_access(self, assignment_id):
+        user = self.request.user
+        if user.is_superuser or user.role == User.Role.HOD:
+            return
+        try:
+            assignment = TeachingAssignment.objects.select_related("teacher__user").get(
+                pk=assignment_id
+            )
+        except (TypeError, ValueError, TeachingAssignment.DoesNotExist):
+            return
+        if assignment.teacher.user_id != user.pk or not assignment.teacher.is_active:
+            raise PermissionDenied(
+                "Teachers can only manage attendance for their own active assignments."
+            )
+
+    def create(self, request, *args, **kwargs):
+        self._check_assignment_access(request.data.get("assignment"))
+        return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        assignment_id = request.data.get("assignment")
+        if assignment_id is not None:
+            self._check_assignment_access(assignment_id)
+        return super().update(request, *args, **kwargs)
 
     def get_queryset(self):
         user = self.request.user

@@ -77,6 +77,10 @@ class AttendanceRecordApiTests(APITestCase):
         other_assignment = TeachingAssignment.objects.create(
             teacher=self.other_teacher, class_section=self.class_section, subject=other_subject
         )
+        existing_record = AttendanceRecord.objects.create(
+            assignment=other_assignment, student=self.student,
+            date=date(2026, 9, 15), status="absent"
+        )
         self.client.force_authenticate(self.teacher_user)
 
         response = self.client.post(
@@ -84,7 +88,8 @@ class AttendanceRecordApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(AttendanceRecord.objects.count(), 0)
+        self.assertEqual(AttendanceRecord.objects.count(), 1)
+        self.assertEqual(AttendanceRecord.objects.get().pk, existing_record.pk)
 
     def test_teacher_list_is_scoped_to_own_assignments(self):
         record = AttendanceRecord.objects.create(
@@ -222,3 +227,96 @@ class AttendanceRecordApiTests(APITestCase):
 
         self.assertEqual(invalid_threshold.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(invalid_dates.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_teacher_can_mark_a_whole_assigned_class_in_one_batch(self):
+        second_student = Student.objects.create(
+            student_id="STU-1002", class_section=self.class_section,
+            roll_number="02", full_name="Student Two"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "assignment": self.assignment.pk,
+                "date": "2026-09-15",
+                "records": [
+                    {"student": self.student.pk, "status": "present"},
+                    {"student": second_student.pk, "status": "absent", "note": "Sick"},
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(response.data), 2)
+        self.assertEqual(AttendanceRecord.objects.count(), 2)
+
+    def test_batch_rejects_duplicate_students_without_partial_writes(self):
+        item = {"student": self.student.pk, "status": "present"}
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {"assignment": self.assignment.pk, "date": "2026-09-15", "records": [item, item]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_batch_rejects_a_student_outside_class_without_partial_writes(self):
+        other_class = ClassSection.objects.create(
+            department=self.department, academic_year=self.year, semester=self.semester,
+            name="BSc Computer Science", section="B"
+        )
+        other_student = Student.objects.create(
+            student_id="STU-1002", class_section=other_class,
+            roll_number="01", full_name="Other Student"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "assignment": self.assignment.pk,
+                "date": "2026-09-15",
+                "records": [
+                    {"student": self.student.pk, "status": "present"},
+                    {"student": other_student.pk, "status": "absent"},
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_teacher_cannot_batch_mark_another_teachers_assignment(self):
+        other_subject = Subject.objects.create(
+            department=self.department, semester=self.semester, code="CS102", name="Data Structures"
+        )
+        other_assignment = TeachingAssignment.objects.create(
+            teacher=self.other_teacher, class_section=self.class_section, subject=other_subject
+        )
+        existing_record = AttendanceRecord.objects.create(
+            assignment=other_assignment,
+            student=self.student,
+            date=date(2026, 9, 15),
+            status="absent",
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "assignment": other_assignment.pk,
+                "date": "2026-09-15",
+                "records": [{"student": self.student.pk, "status": "present"}],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(AttendanceRecord.objects.count(), 1)
+        self.assertEqual(AttendanceRecord.objects.get().pk, existing_record.pk)

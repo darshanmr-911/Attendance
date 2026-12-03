@@ -1,0 +1,59 @@
+from django.db import transaction
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.authentication.models import User
+from apps.authentication.permissions import IsHODOrTeacher
+from apps.assignments.models import TeachingAssignment
+
+from .bulk_serializers import AttendanceBatchSerializer
+from .models import AttendanceRecord
+from .serializers import AttendanceRecordSerializer
+
+
+class AttendanceBatchView(APIView):
+    permission_classes = (IsHODOrTeacher,)
+
+    def post(self, request, *args, **kwargs):
+        user = request.user
+        if not (user.is_superuser or user.role == User.Role.HOD):
+            assignment_id = request.data.get("assignment")
+            try:
+                assignment = TeachingAssignment.objects.select_related("teacher__user").get(
+                    pk=assignment_id
+                )
+            except (TypeError, ValueError, TeachingAssignment.DoesNotExist):
+                assignment = None
+            if assignment and (
+                assignment.teacher.user_id != user.pk or not assignment.teacher.is_active
+            ):
+                raise PermissionDenied(
+                    "Teachers can only mark attendance for their own active assignments."
+                )
+
+        serializer = AttendanceBatchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        assignment = serializer.validated_data["assignment"]
+        if not (user.is_superuser or user.role == User.Role.HOD):
+            if assignment.teacher.user_id != user.pk or not assignment.teacher.is_active:
+                raise PermissionDenied("Teachers can only mark attendance for their own active assignments.")
+
+        batch = serializer.validated_data
+        with transaction.atomic():
+            records = AttendanceRecord.objects.bulk_create(
+                [
+                    AttendanceRecord(
+                        assignment=assignment,
+                        student=item["student"],
+                        date=batch["date"],
+                        status=item["status"],
+                        note=item.get("note", ""),
+                    )
+                    for item in batch["records"]
+                ]
+            )
+        return Response(
+            AttendanceRecordSerializer(records, many=True).data,
+            status=201,
+        )
