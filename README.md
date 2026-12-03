@@ -43,6 +43,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 ## Current implementation
 
 - Public unauthenticated landing dashboard with clearly labeled sample statistics and activity; administrative routes and student records remain authenticated
+- Material 3 light and dark themes with a persisted user preference and in-app toggle
 - Health check and OpenAPI/Swagger documentation
 - UUID-based custom user model and email/password authentication
 - JWT login, refresh, logout (refresh-token blacklist), and profile endpoints

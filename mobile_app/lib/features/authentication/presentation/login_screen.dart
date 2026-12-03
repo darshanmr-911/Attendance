@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/exceptions/api_exception.dart';
 import '../../../core/shared/widgets/brand_mark.dart';
+import '../../../core/theme/theme_mode_controller.dart';
 import '../application/auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -59,6 +60,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Align(
+                      alignment: Alignment.centerRight,
+                      child: ThemeModeAction(),
+                    ),
                     const BrandMark(),
                     const SizedBox(height: 40),
                     Text(

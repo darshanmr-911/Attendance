@@ -19,6 +19,7 @@ the public page does not request or display student-level records.
 - Scoped attendance audit history, parent SMS history, and grouped attendance
   reports
 - CSV copy plus PDF and XLSX native sharing from report results
+- Light and dark Material 3 themes with a saved preference
 - A compact dashboard overflow menu for history, reports, SMS, and HOD tools
 
 ## Run locally

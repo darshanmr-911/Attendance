@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/shared/widgets/brand_mark.dart';
+import '../../core/theme/theme_mode_controller.dart';
 
 class PublicDashboardScreen extends StatelessWidget {
   const PublicDashboardScreen({super.key});
@@ -16,16 +17,26 @@ class PublicDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 440;
     return Scaffold(
       appBar: AppBar(
-        title: const BrandMark(),
+        title: compact ? const Text('AttendAlert') : const BrandMark(),
         actions: [
-          TextButton.icon(
-            key: const Key('public-dashboard-login'),
-            onPressed: () => context.go('/login'),
-            icon: const Icon(Icons.login),
-            label: const Text('Staff sign in'),
-          ),
+          const ThemeModeAction(),
+          if (compact)
+            IconButton(
+              key: const Key('public-dashboard-login'),
+              tooltip: 'Staff sign in',
+              onPressed: () => context.go('/login'),
+              icon: const Icon(Icons.login),
+            )
+          else
+            TextButton.icon(
+              key: const Key('public-dashboard-login'),
+              onPressed: () => context.go('/login'),
+              icon: const Icon(Icons.login),
+              label: const Text('Staff sign in'),
+            ),
           const SizedBox(width: 12),
         ],
       ),

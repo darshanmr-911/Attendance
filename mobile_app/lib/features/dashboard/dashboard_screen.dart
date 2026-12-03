@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/theme_mode_controller.dart';
 import '../attendance/data/attendance_repository.dart';
 import '../authentication/application/auth_controller.dart';
 import '../authentication/data/auth_repository.dart';
@@ -32,6 +33,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
+          const ThemeModeAction(),
           PopupMenuButton<String>(
             key: Key(isHod ? 'management-menu' : 'staff-tools-menu'),
             tooltip: 'More',
