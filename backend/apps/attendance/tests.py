@@ -154,3 +154,71 @@ class AttendanceRecordApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data[0]["id"], record.pk)
+
+    def test_shortage_analytics_counts_present_and_late_but_excludes_excused(self):
+        for attendance_date, attendance_status in (
+            (date(2026, 9, 15), "present"),
+            (date(2026, 9, 16), "late"),
+            (date(2026, 9, 17), "absent"),
+            (date(2026, 9, 18), "excused"),
+        ):
+            AttendanceRecord.objects.create(
+                assignment=self.assignment,
+                student=self.student,
+                date=attendance_date,
+                status=attendance_status,
+            )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get("/api/v1/attendance/analytics/shortages/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["shortages"][0]["eligible_sessions"], 3)
+        self.assertEqual(response.data["shortages"][0]["attended_sessions"], 2)
+        self.assertEqual(response.data["shortages"][0]["attendance_percentage"], "66.67")
+
+    def test_shortage_threshold_can_be_configured_per_request_and_filters_dates(self):
+        AttendanceRecord.objects.create(
+            assignment=self.assignment, student=self.student,
+            date=date(2026, 9, 15), status="present"
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(
+            "/api/v1/attendance/analytics/shortages/?threshold=50&date_from=2026-09-15&date_to=2026-09-15"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["shortages"], [])
+
+    def test_shortage_comparison_uses_unrounded_percentage(self):
+        for attendance_date, attendance_status in (
+            (date(2026, 9, 15), "present"),
+            (date(2026, 9, 16), "present"),
+            (date(2026, 9, 17), "absent"),
+        ):
+            AttendanceRecord.objects.create(
+                assignment=self.assignment, student=self.student,
+                date=attendance_date, status=attendance_status
+            )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get(
+            "/api/v1/attendance/analytics/shortages/?threshold=66.67"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["shortages"]), 1)
+
+    def test_shortage_analytics_rejects_invalid_threshold_and_date_range(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        invalid_threshold = self.client.get(
+            "/api/v1/attendance/analytics/shortages/?threshold=101"
+        )
+        invalid_dates = self.client.get(
+            "/api/v1/attendance/analytics/shortages/?date_from=2026-09-20&date_to=2026-09-10"
+        )
+
+        self.assertEqual(invalid_threshold.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(invalid_dates.status_code, status.HTTP_400_BAD_REQUEST)

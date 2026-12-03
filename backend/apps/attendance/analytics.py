@@ -1,0 +1,140 @@
+from decimal import Decimal, InvalidOperation
+
+from django.conf import settings
+from django.db.models import Count, Q
+from django.utils.dateparse import parse_date
+from rest_framework import status
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.authentication.models import User
+from apps.authentication.permissions import IsHODOrTeacher
+
+from .models import AttendanceRecord
+
+
+def _optional_date(params, name):
+    value = params.get(name)
+    if value is None:
+        return None
+    parsed = parse_date(value)
+    if parsed is None:
+        raise ValidationError({name: "Use an ISO date in YYYY-MM-DD format."})
+    return parsed
+
+
+class AttendanceShortageView(APIView):
+    permission_classes = (IsHODOrTeacher,)
+
+    def get(self, request, *args, **kwargs):
+        threshold_value = request.query_params.get(
+            "threshold", settings.ATTENDANCE_SHORTAGE_THRESHOLD
+        )
+        try:
+            threshold = Decimal(threshold_value)
+        except (InvalidOperation, TypeError):
+            raise ValidationError({"threshold": "Enter a number between 0 and 100."})
+        if not threshold.is_finite() or not Decimal("0") <= threshold <= Decimal("100"):
+            raise ValidationError({"threshold": "Enter a number between 0 and 100."})
+
+        start_date = _optional_date(request.query_params, "date_from")
+        end_date = _optional_date(request.query_params, "date_to")
+        if start_date and end_date and end_date < start_date:
+            raise ValidationError({"date_to": "Must be on or after date_from."})
+
+        user = request.user
+        records = AttendanceRecord.objects.filter(
+            student__is_active=True,
+            assignment__is_active=True,
+            assignment__class_section__is_active=True,
+        )
+        if not (user.is_superuser or user.role == User.Role.HOD):
+            records = records.filter(
+                assignment__teacher__user=user, assignment__teacher__is_active=True
+            )
+        params = request.query_params
+        for key, lookup in (
+            ("assignment", "assignment_id"),
+            ("class_section", "assignment__class_section_id"),
+            ("subject", "assignment__subject_id"),
+        ):
+            value = params.get(key)
+            if value:
+                if not value.isdigit():
+                    raise ValidationError({key: "Enter a valid integer ID."})
+                records = records.filter(**{lookup: value})
+        if start_date:
+            records = records.filter(date__gte=start_date)
+        if end_date:
+            records = records.filter(date__lte=end_date)
+
+        rows = records.values(
+            "assignment_id",
+            "assignment__class_section_id",
+            "assignment__class_section__name",
+            "assignment__class_section__section",
+            "assignment__subject_id",
+            "assignment__subject__code",
+            "assignment__subject__name",
+            "student_id",
+            "student__student_id",
+            "student__full_name",
+            "student__roll_number",
+        ).annotate(
+            eligible_sessions=Count(
+                "id",
+                filter=Q(
+                    status__in=(
+                        AttendanceRecord.Status.PRESENT,
+                        AttendanceRecord.Status.ABSENT,
+                        AttendanceRecord.Status.LATE,
+                    )
+                ),
+            ),
+            attended_sessions=Count(
+                "id",
+                filter=Q(
+                    status__in=(AttendanceRecord.Status.PRESENT, AttendanceRecord.Status.LATE)
+                ),
+            ),
+        ).order_by("assignment__class_section__name", "student__roll_number")
+
+        results = []
+        for row in rows:
+            eligible = row["eligible_sessions"]
+            if not eligible:
+                continue
+            attended = row["attended_sessions"]
+            raw_percentage = Decimal(attended) * Decimal("100") / Decimal(eligible)
+            if raw_percentage >= threshold:
+                continue
+            percentage = raw_percentage.quantize(Decimal("0.01"))
+            results.append(
+                {
+                    "assignment": row["assignment_id"],
+                    "class_section": {
+                        "id": row["assignment__class_section_id"],
+                        "name": row["assignment__class_section__name"],
+                        "section": row["assignment__class_section__section"],
+                    },
+                    "subject": {
+                        "id": row["assignment__subject_id"],
+                        "code": row["assignment__subject__code"],
+                        "name": row["assignment__subject__name"],
+                    },
+                    "student": {
+                        "id": row["student_id"],
+                        "student_id": row["student__student_id"],
+                        "full_name": row["student__full_name"],
+                        "roll_number": row["student__roll_number"],
+                    },
+                    "attended_sessions": attended,
+                    "eligible_sessions": eligible,
+                    "attendance_percentage": str(percentage),
+                    "threshold": str(threshold),
+                }
+            )
+        return Response(
+            {"threshold": str(threshold), "shortages": results}, status=status.HTTP_200_OK
+        )

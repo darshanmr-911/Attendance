@@ -17,6 +17,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add HOD-managed student records and teacher account/profile APIs with student privacy and teacher self-scoping.
 - [x] Add HOD-managed class/subject teaching assignments and teacher-scoped roster reads.
 - [x] Add teacher-scoped daily attendance entry, status validation, semester date bounds, and duplicate prevention.
+- [x] Add attendance percentage and configurable shortage analytics scoped to teacher assignments.
 
 ## Remaining work
 
@@ -24,7 +25,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [ ] Public dashboard with aggregate-only statistics, recent activity, and notification counts; make no private records public.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
 - [ ] Student/subject enrollment and attendance audit history beyond current record updates.
-- [ ] Attendance calculations, shortage alerts, configurable threshold, and analytics.
+- [ ] Attendance audit history and broader dashboard aggregates.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
 - [ ] Daily/monthly/student/subject/class/department/shortage reports and PDF, Excel, and CSV exports.
 - [ ] Integrate backend workflows into Flutter with responsive navigation, search, forms, validation, loading/error/empty states, and light/dark themes.
@@ -35,9 +36,9 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after attendance changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after attendance changes.
-- Django `manage.py test`: 45 tests passed, including attendance access scoping, date/class validation, and duplicate prevention.
+- Django `manage.py test`: 49 tests passed, including attendance entry, analytics, access scoping, date/class validation, and duplicate prevention.
 - Flutter checks and platform builds: not run in this session.
-- Attendance analytics, SMS delivery, and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
+- SMS delivery and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
 
 ## Known repository and security issues
 
@@ -46,8 +47,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Implement attendance calculations and shortage reporting on the attendance records.
+Implement the HOD/teacher Flutter workflows against the backend APIs, starting with attendance entry and shortage review.
 
 ## Latest published commit
 
-`2fec425 feat: add teacher-scoped class assignments` — pushed to `origin/main`.
+`614ddde feat: add teacher-scoped daily attendance` — pushed to `origin/main`.

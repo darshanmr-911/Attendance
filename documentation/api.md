@@ -118,6 +118,15 @@ accept new records. A student can have at most one record per assignment per day
 the database also enforces this uniqueness. List endpoints support filters for
 assignment, student, date, and status.
 
+`GET /api/v1/attendance/analytics/shortages/` reports students below the
+configured attendance threshold by class, subject, and assignment. Present and
+late count as attended; absent counts toward eligible sessions; excused records
+are excluded. Teachers receive results only for their active assignments. HODs
+can review all active assignments. Set `ATTENDANCE_SHORTAGE_THRESHOLD` in the
+backend environment (default `75`); an optional `threshold` query parameter can
+override it for a report. Optional `assignment`, `class_section`, `subject`,
+`date_from`, and `date_to` query parameters narrow the report.
+
 ## API schema
 
 - Swagger UI: `GET /api/v1/docs/`

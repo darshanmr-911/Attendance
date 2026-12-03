@@ -155,6 +155,10 @@ SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
 SECURE_REFERRER_POLICY = "same-origin"
 
+ATTENDANCE_SHORTAGE_THRESHOLD = int(os.getenv("ATTENDANCE_SHORTAGE_THRESHOLD", "75"))
+if not 0 <= ATTENDANCE_SHORTAGE_THRESHOLD <= 100:
+    raise ValueError("ATTENDANCE_SHORTAGE_THRESHOLD must be between 0 and 100.")
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "AttendAlert API",
     "DESCRIPTION": "Version 1 API for AttendAlert authentication and service health.",
