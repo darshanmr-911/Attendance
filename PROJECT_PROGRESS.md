@@ -52,7 +52,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add Material 3 light/dark themes with a persisted preference and visible theme toggle.
 - [x] Make HSTS subdomain/preload settings opt-in and document production proxy and release checks.
 - [x] Add complete request/response/filter metadata to the OpenAPI schema and resolve schema-generation warnings.
-- [ ] Add push/PR CI jobs for Django checks, OpenAPI validation, backend tests, Flutter analysis/tests, and Android debug builds; verify the first GitHub Actions run.
+- [x] Add push/PR CI jobs for Django checks, OpenAPI validation, backend tests, Flutter analysis/tests, and Android debug builds; verify the first GitHub Actions run.
 
 ## Verification baseline
 
@@ -62,6 +62,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - OpenAPI `manage.py spectacular --validate --fail-on-warn`: passed with no schema warnings or errors; production `manage.py check --deploy`: passed with explicit production HSTS settings.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 34 tests passed, including persisted theme preference, public dashboard and demo-data access, dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
 - Flutter 3.47.5 debug builds: Android APK, iOS simulator app, and macOS app all built successfully with `share_plus` and `shared_preferences` registered.
+- GitHub Actions run [#1](https://github.com/darshanmr-911/Attendance/actions/runs/47201549008): backend configuration/migration checks, strict OpenAPI validation, Django tests, Flutter analysis/tests, and Android debug APK build all passed on push commit `ad8de61`.
 - Narrow-screen Flutter navigation groups history, SMS, reports, and HOD management in a single overflow menu; `flutter analyze` and all 32 widget/unit tests passed after the change.
 - SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Production deployment and live provider verification remain operational tasks.
 
@@ -73,8 +74,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Verify the new workflow on GitHub and investigate any runner-specific failures.
+Review remaining deployment and operations requirements, then add automated checks or documentation for any concrete gaps.
 
 ## Latest feature commit
 
-`9158bf1 docs: complete OpenAPI endpoint schemas` — pushed to `origin/main`.
+`ad8de61 ci: run backend and Flutter verification` — pushed to `origin/main`; first GitHub Actions run passed.
