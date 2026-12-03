@@ -33,12 +33,13 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add HOD student search, creation, and editing in Flutter with role-gated navigation.
 - [x] Add HOD teacher search, account creation, and profile editing in Flutter with role-gated navigation.
 - [x] Add HOD department search, creation, and editing in Flutter with role-gated navigation.
-- [ ] Complete the HOD/teacher management navigation and screens.
+- [x] Add HOD class/section, academic year/semester, and subject management screens in Flutter.
+- [ ] Add HOD teaching assignment management to complete the management navigation.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
 - [ ] Add attendance audit history beyond current record updates and broader dashboard aggregates.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
 - [ ] Add PDF and Excel exports and broader daily/monthly/student/subject/class/department report views.
-- [ ] Add Flutter management screens, search, and broader responsive navigation.
+- [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
 - [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
 - [ ] Complete setup and API documentation for the remaining implemented features.
 
@@ -47,7 +48,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py test`: 66 tests passed, including scoped aggregate dashboards and enrollment enforcement for single and batch entry.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 19 tests passed, including dashboard summaries, HOD department/student/teacher management, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 25 tests passed, including dashboard summaries, HOD department/student/teacher/class/academic calendar/subject management, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
 - SMS delivery and PDF/Excel exports remain unimplemented.
 
 ## Known repository and security issues
@@ -57,8 +58,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add HOD class, subject, year, and semester management screens, then add attendance audit history.
+Add HOD teaching assignment management, then add attendance audit history.
 
 ## Latest published commit
 
-`5736bef feat: add HOD teacher management screen` — pushed to `origin/main` before department management UI.
+`a87daba feat: add HOD subject management` — pushed to `origin/main`.
