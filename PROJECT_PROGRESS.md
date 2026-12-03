@@ -44,6 +44,8 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add grouped daily/monthly/student/subject/class/department attendance summary reports.
 - [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
 - [x] Add a Flutter screen for scoped parent SMS delivery history, provider state, and retry errors.
+- [x] Add Flutter attendance reports with grouped summaries, date filters, and CSV clipboard export.
+- [ ] Add mobile XLSX/PDF report download and sharing actions.
 - [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
 - [ ] Complete setup and API documentation for the remaining implemented features.
 
@@ -52,7 +54,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 30 tests passed, including dashboard monthly trends, scoped SMS history with masked parent phone, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 32 tests passed, including dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
 - SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Remaining Flutter management screens and broader navigation are still pending.
 
 ## Known repository and security issues
@@ -63,8 +65,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add a Flutter attendance reports screen with filter and export actions.
+Add mobile XLSX/PDF report download and sharing actions.
 
 ## Latest feature commit
 
-`5e3b515 feat: add Flutter parent SMS history` — pushed to `origin/main`.
+`543c221 feat: add Flutter attendance reports` — pushed to `origin/main`.
