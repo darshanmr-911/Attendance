@@ -10,13 +10,14 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Custom UUID user model and email/password JWT login, refresh, logout, and profile endpoints.
 - [x] Flutter authentication flow, secure token storage, API client, and authenticated dashboard shell are present in the nested mobile checkout.
 - [x] Initial backend API, architecture, and setup documentation.
-- [ ] Restore backend source and docs to the Attendance root and remove the tracked environment file from the current tree. (In progress.)
+- [x] Restore backend source and docs to the Attendance root and remove the tracked environment file from the current tree.
+- [x] Add HOD/teacher roles, profile role output, and reusable backend permission classes.
 
 ## Remaining work
 
 - [ ] Resolve repository layout: `mobile_app/` is a nested Git repository with a different origin and divergent history; root tracks only its gitlink and has no `.gitmodules` mapping. Keep all published work in `Attendance`.
 - [ ] Public dashboard with aggregate-only statistics, recent activity, and notification counts; make no private records public.
-- [ ] Role and permission model for HOD, teachers, and other users.
+- [ ] Apply role permissions to management APIs and define department-level data scope.
 - [ ] Department, academic year, semester, class, section, subject, student, teacher, and assignment management.
 - [ ] Attendance entry and editing with duplicate protection, history, status validation, threshold configuration, calculations, and shortage alerts.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
@@ -27,10 +28,11 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Verification baseline
 
-- Django `manage.py check`: passed after restoring the baseline files.
-- Django `manage.py test`: 13 tests passed after restoring the baseline files.
+- Django `manage.py check`: passed after RBAC changes.
+- Django `manage.py makemigrations --check --dry-run`: no model/migration drift.
+- Django `manage.py test`: 15 tests passed, including HOD/teacher permission and role-profile coverage.
 - Flutter checks and platform builds: not run in this session.
-- No attendance management, role permissions, SMS delivery, or report export implementation is present in the restored backend baseline.
+- No management API, attendance workflow, SMS delivery, or report export implementation is present yet. Role checks exist as a foundation but are not applied to management endpoints yet.
 
 ## Known repository and security issues
 
@@ -39,8 +41,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Repair root repository contents and establish a safe, single-repository workflow. Then implement and test the public aggregate dashboard API before adding management endpoints.
+Add department and academic year/semester models with constraints, then build on them for class, subject, student, teacher, and assignment management.
 
 ## Latest published commit
 
-Pending the recovery commit and push.
+`32b7c16 fix: restore backend project files and progress tracker` — pushed to `origin/main`.

@@ -8,9 +8,14 @@ from .managers import UserManager
 
 
 class User(AbstractBaseUser, PermissionsMixin):
+    class Role(models.TextChoices):
+        HOD = "hod", "Head of Department"
+        TEACHER = "teacher", "Teacher"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=255)
+    role = models.CharField(max_length=16, choices=Role.choices, default=Role.TEACHER)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)

@@ -1,7 +1,11 @@
+from types import SimpleNamespace
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
+
+from .permissions import IsHOD, IsHODOrTeacher
 
 User = get_user_model()
 
@@ -19,6 +23,34 @@ class UserModelTests(APITestCase):
         self.assertEqual(user.full_name, "Example Person")
         self.assertNotEqual(user.password, "Correct-Horse-Battery-42")
         self.assertTrue(user.check_password("Correct-Horse-Battery-42"))
+        self.assertEqual(user.role, User.Role.TEACHER)
+
+
+class RolePermissionTests(APITestCase):
+    def test_hod_permission_rejects_teachers_and_accepts_hods(self):
+        permission = IsHOD()
+        teacher = User.objects.create_user(
+            email="teacher@example.com", full_name="Teacher", password="Secure-Password-1!"
+        )
+        hod = User.objects.create_user(
+            email="hod@example.com", full_name="HOD", password="Secure-Password-1!",
+            role=User.Role.HOD,
+        )
+
+        self.assertFalse(permission.has_permission(SimpleNamespace(user=teacher), None))
+        self.assertTrue(permission.has_permission(SimpleNamespace(user=hod), None))
+
+    def test_hod_or_teacher_permission_accepts_both_roles(self):
+        permission = IsHODOrTeacher()
+        for role in User.Role.values:
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    email=f"{role}@example.com",
+                    full_name=role,
+                    password="Secure-Password-1!",
+                    role=role,
+                )
+                self.assertTrue(permission.has_permission(SimpleNamespace(user=user), None))
 
 
 class AuthenticationApiTests(APITestCase):
@@ -120,6 +152,7 @@ class AuthenticationApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["email"], self.user.email)
         self.assertEqual(response.data["full_name"], self.user.full_name)
+        self.assertEqual(response.data["role"], User.Role.TEACHER)
         self.assertNotIn("password", response.data)
 
     def test_logout_blacklists_the_current_users_refresh_token(self):

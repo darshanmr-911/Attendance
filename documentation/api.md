@@ -65,7 +65,7 @@ Success returns HTTP 205 with an empty body.
 
 ### Profile
 
-`GET /api/v1/auth/profile/` — authenticated profile; returns `id`, `email`, `full_name`, and `date_joined`.
+`GET /api/v1/auth/profile/` — authenticated profile; returns `id`, `email`, `full_name`, `role` (`hod` or `teacher`), and `date_joined`. New accounts default to the teacher role; trusted administrators assign HOD access.
 
 ## Dashboard data
 
