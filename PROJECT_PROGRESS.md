@@ -78,7 +78,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Continue reviewing deployment and operations requirements, especially static assets, application server, and background job scheduling.
+Choose the deployment host and scheduler to configure production task execution, backups, and runtime monitoring without guessing platform-specific settings.
 
 ## Latest feature commit
 

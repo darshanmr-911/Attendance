@@ -110,6 +110,17 @@ the request and returned a message ID; it does not confirm handset delivery.
 Provider credentials are required at startup whenever either alert type is
 enabled. Tests mock the provider and never send real SMS messages.
 
+For a Linux host using cron, these example entries run retries every five
+minutes and the shortage scan once a day. Replace the paths and ensure the cron
+process receives the same production environment securely as the web workers;
+do not put credentials directly in the crontab. Times use the host's scheduler
+timezone.
+
+```cron
+*/5 * * * * cd /srv/attendalert/backend && DJANGO_SETTINGS_MODULE=config.settings.production /srv/attendalert/backend/.venv/bin/python manage.py retry_sms_notifications
+15 2 * * * cd /srv/attendalert/backend && DJANGO_SETTINGS_MODULE=config.settings.production /srv/attendalert/backend/.venv/bin/python manage.py send_attendance_shortage_notifications
+```
+
 ## Flutter
 
 In another terminal:
