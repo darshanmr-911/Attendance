@@ -158,6 +158,17 @@ for their own active assignments; HODs can review records in their department. P
 contains attendance and academic identifiers, not student or guardian contact
 details.
 
+## SMS notification history
+
+`GET /api/v1/notifications/sms/` lists provider attempts and status for
+authorized users. HODs see notifications for their assigned department;
+teachers see notifications for their active assignments. Teachers receive a
+masked parent number and a filtered provider response. The read-only endpoint
+supports `status`, `notification_type`, and `assignment` filters. A `sent` status
+means the provider accepted the request and returned a message ID, not that the
+SMS reached the handset. Absence and shortage settings and scheduled command
+usage are described in [setup.md](./setup.md#parent-sms-notifications).
+
 ## API schema
 
 - Swagger UI: `GET /api/v1/docs/`

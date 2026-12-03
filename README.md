@@ -1,6 +1,6 @@
 # AttendAlert
 
-AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, department-scoped HOD and assignment-scoped teacher access, academic setup, student and teacher APIs, attendance entry and shortage APIs, and CSV/XLSX/PDF attendance exports. Parent SMS delivery and broader management/report screens remain in progress.
+AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, department-scoped HOD and assignment-scoped teacher access, academic setup, student and teacher APIs, attendance entry and shortage APIs, CSV/XLSX/PDF attendance exports, and configurable parent SMS notifications through Twilio.
 
 ## Technology
 
@@ -19,6 +19,7 @@ AttendAlert/
 │   │   ├── attendance/
 │   │   ├── dashboard/
 │   │   ├── health/
+│   │   ├── notifications/
 │   │   └── people/
 │   ├── config/
 │   │   └── settings/
@@ -52,7 +53,8 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Filtered attendance reports with teacher-scoped JSON, CSV, XLSX, and PDF exports
 - Immutable attendance audit history for individual and batch writes, with HOD-wide and teacher-own-action access
 - Role-scoped aggregate dashboard summaries with recent attendance totals
+- Configurable Twilio parent SMS alerts for absence and attendance shortage, with idempotent history and bounded retries
 - Student/subject enrollment management and enrollment-aware attendance rosters
 - Flutter login form, secure token storage, role-aware dashboard, HOD student/teacher/academic setup and assignment management, class attendance entry/correction, shortage review, and attendance history
 
-See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. Production use still requires the remaining department-scope controls, delivery/export features, and deployment safeguards.
+See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. SMS sends remain disabled until credentials are configured; production use still requires deployment safeguards and the remaining management/report screens.

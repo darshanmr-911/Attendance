@@ -45,6 +45,35 @@ its department. Existing HOD accounts without a department are denied protected
 API access until an administrator assigns one. Department creation is reserved
 for platform administrators; the HOD can view and edit their assigned department.
 
+### Parent SMS notifications
+
+SMS is disabled by default. To enable absence alerts, shortage alerts, or both,
+configure Twilio credentials in the deployment environment (or local `.env`):
+
+```dotenv
+SMS_PROVIDER=twilio
+SMS_ABSENCE_NOTIFICATIONS_ENABLED=true
+SMS_SHORTAGE_NOTIFICATIONS_ENABLED=true
+TWILIO_ACCOUNT_SID=your-account-sid
+TWILIO_AUTH_TOKEN=your-auth-token
+TWILIO_FROM_NUMBER=+15550001111
+```
+
+Keep credentials out of version control. Parent phone numbers must use E.164
+format (for example `+919876543210`). Attendance absences are notified when
+records are created or changed to absent, including batch entry. Shortage alerts
+are calculated for the current semester and sent once per student, subject
+assignment, and semester when their percentage is below
+`ATTENDANCE_SHORTAGE_THRESHOLD`.
+
+Schedule `python manage.py send_attendance_shortage_notifications` daily, and
+schedule `python manage.py retry_sms_notifications` at an interval matching
+`SMS_RETRY_INTERVAL_SECONDS` (five minutes by default). Delivery history is
+available at `/api/v1/notifications/sms/`. A `sent` status means Twilio accepted
+the request and returned a message ID; it does not confirm handset delivery.
+Provider credentials are required at startup whenever either alert type is
+enabled. Tests mock the provider and never send real SMS messages.
+
 ## Flutter
 
 In another terminal:

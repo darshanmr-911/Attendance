@@ -39,7 +39,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Restrict teacher student-roster subject filters to matching active class assignments and validate subject IDs.
 - [x] Add immutable attendance audit history for individual and batch create/update/delete operations, scoped HOD/teacher reads, and Flutter review.
 - [ ] Add broader dashboard aggregates.
-- [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
+- [x] Configurable Twilio parent SMS alerts for absences and attendance shortages, with idempotent history, provider-confirmed status, bounded retries, secure settings, and mocked tests.
 - [x] Add dependency-free CSV, XLSX, and PDF attendance report exports with teacher/HOD scope and filtered report data.
 - [ ] Add broader daily/monthly/student/subject/class/department report views.
 - [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
@@ -50,9 +50,9 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
-- Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 86 tests passed, including cross-department API denial, HOD department scope, teacher assignment scope, reports, and exports.
+- Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 96 tests passed, including SMS provider, retry, idempotency, privacy, scope, reports, and exports.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including the department screen's HOD edit-only behavior, dashboard summaries, HOD student/teacher/class/academic calendar/subject/assignment management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
-- SMS delivery and broader report views remain unimplemented.
+- SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Broader report views remain unimplemented.
 
 ## Known repository and security issues
 
@@ -62,8 +62,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Implement configurable parent SMS notifications with mocked provider tests.
+Implement broader daily/monthly/student/subject/class/department report views.
 
 ## Latest feature commit
 
-`19cfa37 fix: enforce department scoped HOD access` — pushed to `origin/main`.
+`025230a feat: add configurable parent SMS notifications` — pushed to `origin/main`.
