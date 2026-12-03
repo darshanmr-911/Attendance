@@ -70,9 +70,12 @@ Success returns HTTP 205 with an empty body.
 ## Dashboard data
 
 `GET /api/v1/dashboard/summary/` returns aggregate counts for students, teachers,
-classes, subjects, and departments; today's attendance totals and percentage; a
-seven-day daily attendance summary; and the count of students below the configured
-attendance threshold. The endpoint requires an HOD or teacher account. HODs receive
+classes, subjects, and departments; today's attendance totals and percentage;
+seven-day daily activity; a rolling 12-calendar-month attendance trend; and the
+count of students below the configured attendance threshold. Monthly rows include
+present, late, absent, and excused totals, eligible and attended session counts,
+and attendance percentage. Empty months return zero counts and a null percentage.
+The endpoint requires an HOD or teacher account. HODs receive
 totals limited to their assigned department; teachers receive totals limited to
 their own active teaching assignments. A platform superuser receives college-wide
 totals. The response contains no student names or contact details.

@@ -53,7 +53,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Filtered attendance reports with teacher-scoped JSON, CSV, XLSX, and PDF exports
 - Grouped daily, monthly, student, subject, class, and department attendance summaries
 - Immutable attendance audit history for individual and batch writes, with HOD-wide and teacher-own-action access
-- Role-scoped aggregate dashboard summaries with recent attendance totals
+- Role-scoped aggregate dashboard summaries with recent daily activity and 12-month attendance trends
 - Configurable Twilio parent SMS alerts for absence and attendance shortage, with idempotent history and bounded retries
 - Student/subject enrollment management and enrollment-aware attendance rosters
 - Flutter login form, secure token storage, role-aware dashboard, HOD student/teacher/academic setup and assignment management, class attendance entry/correction, shortage review, and attendance history

@@ -38,7 +38,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Associate each HOD with one department and scope management, attendance, dashboard, audit, and report APIs accordingly; unassigned HODs fail closed.
 - [x] Restrict teacher student-roster subject filters to matching active class assignments and validate subject IDs.
 - [x] Add immutable attendance audit history for individual and batch create/update/delete operations, scoped HOD/teacher reads, and Flutter review.
-- [ ] Add broader dashboard aggregates.
+- [x] Add a rolling 12-month dashboard attendance trend with zero-filled months and scoped aggregate rates.
 - [x] Configurable Twilio parent SMS alerts for absences and attendance shortages, with idempotent history, provider-confirmed status, bounded retries, secure settings, and mocked tests.
 - [x] Add dependency-free CSV, XLSX, and PDF attendance report exports with teacher/HOD scope and filtered report data.
 - [x] Add grouped daily/monthly/student/subject/class/department attendance summary reports.
@@ -50,9 +50,9 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
-- Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 99 tests passed, including SMS provider, retry, idempotency, privacy, report grouping, scope, and exports.
+- Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including the department screen's HOD edit-only behavior, dashboard summaries, HOD student/teacher/class/academic calendar/subject/assignment management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
-- SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Broader dashboard aggregates and remaining management screens are still pending.
+- SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Remaining Flutter management screens and broader navigation are still pending.
 
 ## Known repository and security issues
 
@@ -62,8 +62,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add broader dashboard aggregates for daily and monthly attendance trends.
+Integrate the monthly dashboard trend into the Flutter dashboard.
 
 ## Latest feature commit
 
-`612912b feat: add grouped attendance summary reports` — pushed to `origin/main`.
+`c223b16 feat: add monthly dashboard attendance trends` — pushed to `origin/main`.
