@@ -87,6 +87,40 @@ class DashboardSummaryApiTests(APITestCase):
         self.assertNotIn("Private Student", str(response.data))
         self.assertNotIn("student_id", response.data)
 
+    def test_monthly_activity_returns_12_ordered_months_and_teacher_scoped_totals(self):
+        previous_month_index = self.today.year * 12 + self.today.month - 2
+        previous_month = date(
+            previous_month_index // 12,
+            previous_month_index % 12 + 1,
+            1,
+        )
+        AttendanceRecord.objects.create(
+            assignment=self.assignment,
+            student=self.student,
+            date=previous_month,
+            status=AttendanceRecord.Status.LATE,
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        response = self.client.get("/api/v1/dashboard/summary/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        months = response.data["monthly_activity"]
+        self.assertEqual(len(months), 12)
+        self.assertEqual(
+            months[-1]["month"], f"{self.today.year:04d}-{self.today.month:02d}"
+        )
+        self.assertEqual(months[-1]["present"], 1)
+        self.assertEqual(months[-1]["absent"], 0)
+        self.assertEqual(months[-1]["attendance_percentage"], "100.00")
+        self.assertEqual(
+            months[-2]["month"],
+            f"{previous_month.year:04d}-{previous_month.month:02d}",
+        )
+        self.assertEqual(months[-2]["late"], 1)
+        self.assertEqual(months[-2]["attendance_percentage"], "100.00")
+        self.assertIsNone(months[0]["attendance_percentage"])
+
     def test_hod_summary_covers_only_its_department_records(self):
         other_department = Department.objects.create(name="Mathematics", code="MATH")
         foreign_class = ClassSection.objects.create(

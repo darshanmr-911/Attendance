@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.db.models import Count, F, Q
+from django.db.models.functions import ExtractMonth, ExtractYear
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -84,6 +85,49 @@ class DashboardSummaryView(APIView):
             excused=Count("id", filter=Q(status=AttendanceRecord.Status.EXCUSED)),
         ).order_by("date")
 
+        first_month_index = today.year * 12 + today.month - 1 - 11
+        monthly_start = date(first_month_index // 12, first_month_index % 12 + 1, 1)
+        monthly_rows = records.filter(
+            date__gte=monthly_start, date__lte=today
+        ).annotate(
+            year=ExtractYear("date"), month=ExtractMonth("date")
+        ).values("year", "month").annotate(
+            present=Count("id", filter=Q(status=AttendanceRecord.Status.PRESENT)),
+            late=Count("id", filter=Q(status=AttendanceRecord.Status.LATE)),
+            absent=Count("id", filter=Q(status=AttendanceRecord.Status.ABSENT)),
+            excused=Count("id", filter=Q(status=AttendanceRecord.Status.EXCUSED)),
+        )
+        monthly_counts = {(row["year"], row["month"]): row for row in monthly_rows}
+        monthly_activity = []
+        for offset in range(12):
+            month_index = first_month_index + offset
+            year, month = divmod(month_index, 12)
+            month += 1
+            row = monthly_counts.get((year, month), {})
+            counts = {
+                key: row.get(key, 0)
+                for key in ("present", "late", "absent", "excused")
+            }
+            eligible = counts["present"] + counts["late"] + counts["absent"]
+            attended = counts["present"] + counts["late"]
+            monthly_activity.append(
+                {
+                    "month": f"{year:04d}-{month:02d}",
+                    **counts,
+                    "eligible_sessions": eligible,
+                    "attended_sessions": attended,
+                    "attendance_percentage": (
+                        str(
+                            (Decimal(attended * 100) / eligible).quantize(
+                                Decimal("0.01")
+                            )
+                        )
+                        if eligible
+                        else None
+                    ),
+                }
+            )
+
         student_assignment_attendance = records.filter(
             student__is_active=True,
             student__subject_enrollments__is_active=True,
@@ -127,4 +171,5 @@ class DashboardSummaryView(APIView):
                 {"date": row["date"].isoformat(), **{key: row[key] for key in ("present", "late", "absent", "excused")}}
                 for row in activity
             ],
+            "monthly_activity": monthly_activity,
         })
