@@ -94,6 +94,67 @@ class AttendanceReportApiTests(APITestCase):
         self.assertEqual(response.data["results"][0]["student_id"], self.student.student_id)
         self.assertEqual(response.data["summary"]["present"], 1)
 
+    def test_summary_report_supports_grouping_and_respects_teacher_scope(self):
+        self.client.force_authenticate(self.teacher_user)
+
+        for group_by, expected_key in (
+            ("day", "day"),
+            ("month", "month"),
+            ("student", "student_id"),
+            ("subject", "subject_code"),
+            ("class", "class_name"),
+            ("department", "department_code"),
+        ):
+            with self.subTest(group_by=group_by):
+                response = self.client.get(
+                    "/api/v1/reports/attendance/summary/", {"group_by": group_by}
+                )
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data["count"], 1)
+                result = response.data["results"][0]
+                self.assertEqual(result["total"], 1)
+                self.assertEqual(result["present"], 1)
+                self.assertEqual(result["attendance_percentage"], 100.0)
+                self.assertIn(expected_key, result)
+
+    def test_hod_monthly_summary_aggregates_statuses_and_excludes_excused(self):
+        AttendanceRecord.objects.create(
+            assignment=self.assignment,
+            student=self.student,
+            date=date(2026, 9, 20),
+            status="excused",
+        )
+        self.client.force_authenticate(self.hod)
+
+        response = self.client.get(
+            "/api/v1/reports/attendance/summary/",
+            {"group_by": "month", "date_from": "2026-09-01", "date_to": "2026-09-30"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        result = response.data["results"][0]
+        self.assertEqual(result["month"], "2026-09-01")
+        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["present"], 1)
+        self.assertEqual(result["absent"], 1)
+        self.assertEqual(result["excused"], 1)
+        self.assertEqual(result["attendance_percentage"], 50.0)
+
+    def test_summary_report_validates_group_and_date_range(self):
+        self.client.force_authenticate(self.hod)
+
+        invalid_group = self.client.get(
+            "/api/v1/reports/attendance/summary/", {"group_by": "teacher"}
+        )
+        invalid_range = self.client.get(
+            "/api/v1/reports/attendance/summary/",
+            {"date_from": "2026-09-30", "date_to": "2026-09-01"},
+        )
+
+        self.assertEqual(invalid_group.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(invalid_range.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_hod_report_can_review_all_assignments(self):
         self.client.force_authenticate(self.hod)
 

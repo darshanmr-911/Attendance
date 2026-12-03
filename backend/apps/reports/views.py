@@ -1,5 +1,7 @@
 import csv
 
+from django.db.models import Count, F, Q
+from django.db.models.functions import ExtractMonth, ExtractYear
 from django.http import HttpResponse, StreamingHttpResponse
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import ValidationError
@@ -196,3 +198,135 @@ class AttendanceReportView(APIView):
         if isinstance(value, str) and value.lstrip(" \t\r\n")[:1] in {"=", "+", "-", "@"}:
             return f"'{value}"
         return value
+
+
+class AttendanceSummaryReportView(APIView):
+    """Grouped attendance totals with the same HOD and teacher visibility rules."""
+
+    permission_classes = (IsHODOrTeacher,)
+    groupings = {
+        "day": ("day",),
+        "month": ("month_year", "month_number"),
+        "student": ("student_identifier", "student_name"),
+        "subject": ("subject_id", "subject_code", "subject_name"),
+        "class": ("class_id", "class_name", "section", "department_code"),
+        "department": ("department_id", "department_code", "department_name"),
+    }
+
+    def get(self, request, *args, **kwargs):
+        group_by = request.query_params.get("group_by", "day")
+        if group_by not in self.groupings:
+            raise ValidationError(
+                {"group_by": "Choose day, month, student, subject, class, or department."}
+            )
+
+        queryset = AttendanceRecord.objects.select_related(
+            "student",
+            "assignment__subject",
+            "assignment__class_section__department",
+            "assignment__teacher__user",
+        )
+        user = request.user
+        if user.is_superuser:
+            pass
+        elif user.role == User.Role.HOD:
+            queryset = queryset.filter(
+                assignment__class_section__department_id=user.department_id
+            )
+        else:
+            queryset = queryset.filter(
+                assignment__teacher__user=user,
+                assignment__teacher__is_active=True,
+                assignment__is_active=True,
+            )
+
+        filters = {
+            "assignment": "assignment_id",
+            "class_section": "assignment__class_section_id",
+            "department": "assignment__class_section__department_id",
+            "subject": "assignment__subject_id",
+            "student": "student_id",
+        }
+        for parameter, lookup in filters.items():
+            value = request.query_params.get(parameter)
+            if value is not None:
+                if not value.isdigit():
+                    raise ValidationError({parameter: "Enter a valid integer ID."})
+                queryset = queryset.filter(**{lookup: value})
+
+        start = self._parse_date(request.query_params.get("date_from"), "date_from")
+        end = self._parse_date(request.query_params.get("date_to"), "date_to")
+        if start and end and end < start:
+            raise ValidationError({"date_to": "Must be on or after date_from."})
+        if start:
+            queryset = queryset.filter(date__gte=start)
+        if end:
+            queryset = queryset.filter(date__lte=end)
+
+        keys = self.groupings[group_by]
+        expressions = {
+            "day": F("date"),
+            "month_year": ExtractYear("date"),
+            "month_number": ExtractMonth("date"),
+            "student_identifier": "student__student_id",
+            "student_name": "student__full_name",
+            "subject_id": "assignment__subject_id",
+            "subject_code": "assignment__subject__code",
+            "subject_name": "assignment__subject__name",
+            "class_id": "assignment__class_section_id",
+            "class_name": "assignment__class_section__name",
+            "section": "assignment__class_section__section",
+            "department_code": "assignment__class_section__department__code",
+            "department_id": "assignment__class_section__department_id",
+            "department_name": "assignment__class_section__department__name",
+        }
+        groups = queryset.values(
+            **{
+                key: expressions[key]
+                if key in {"day", "month_year", "month_number"}
+                else F(expressions[key])
+                for key in keys
+            }
+        ).annotate(
+            total=Count("id"),
+            present=Count("id", filter=Q(status=AttendanceRecord.Status.PRESENT)),
+            absent=Count("id", filter=Q(status=AttendanceRecord.Status.ABSENT)),
+            late=Count("id", filter=Q(status=AttendanceRecord.Status.LATE)),
+            excused=Count("id", filter=Q(status=AttendanceRecord.Status.EXCUSED)),
+            eligible=Count(
+                "id",
+                filter=Q(
+                    status__in=(
+                        AttendanceRecord.Status.PRESENT,
+                        AttendanceRecord.Status.LATE,
+                        AttendanceRecord.Status.ABSENT,
+                    )
+                ),
+            ),
+        ).order_by(*keys)
+
+        results = []
+        for group in groups:
+            eligible = group.pop("eligible")
+            if "month_year" in group:
+                year = group.pop("month_year")
+                month = group.pop("month_number")
+                group["month"] = f"{year:04d}-{month:02d}-01"
+            if "student_identifier" in group:
+                group["student_id"] = group.pop("student_identifier")
+            group["attendance_percentage"] = (
+                round((group["present"] + group["late"]) * 100 / eligible, 2)
+                if eligible
+                else 0.0
+            )
+            results.append(group)
+        return Response({"group_by": group_by, "count": len(results), "results": results})
+
+    @staticmethod
+    def _parse_date(value, field):
+        if value is None:
+            return None
+        parsed = parse_date(value)
+        if parsed is None:
+            raise ValidationError({field: "Use an ISO date in YYYY-MM-DD format."})
+        return parsed
