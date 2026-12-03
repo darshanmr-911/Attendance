@@ -76,6 +76,16 @@ attendance values. There are also no notification event endpoints or scheduling
 rules; the app does not request notification permissions or schedule background
 notifications.
 
+## Academic management
+
+Academic management endpoints require an authenticated account. Teachers and HODs
+can list and retrieve departments, academic years, and semesters. Only HODs can
+create, update, or delete them.
+
+- `/api/v1/academics/departments/` — department name, code, description, and active state.
+- `/api/v1/academics/academic-years/` — academic year date range and current-year flag. At most one year can be current.
+- `/api/v1/academics/semesters/` — semester number and date range within its academic year.
+
 ## API schema
 
 - Swagger UI: `GET /api/v1/docs/`

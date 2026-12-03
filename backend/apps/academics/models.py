@@ -1,0 +1,76 @@
+from django.db import models
+from django.db.models import Q
+
+
+class TimeStampedModel(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class Department(TimeStampedModel):
+    name = models.CharField(max_length=120, unique=True)
+    code = models.CharField(max_length=20, unique=True)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"
+
+
+class AcademicYear(TimeStampedModel):
+    name = models.CharField(max_length=20, unique=True)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_current = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("-start_date",)
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_date__gt=models.F("start_date")),
+                name="academic_year_end_after_start",
+            ),
+            models.UniqueConstraint(
+                fields=("is_current",),
+                condition=Q(is_current=True),
+                name="one_current_academic_year",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class Semester(TimeStampedModel):
+    academic_year = models.ForeignKey(
+        AcademicYear, on_delete=models.PROTECT, related_name="semesters"
+    )
+    number = models.PositiveSmallIntegerField()
+    name = models.CharField(max_length=40)
+    start_date = models.DateField()
+    end_date = models.DateField()
+
+    class Meta:
+        ordering = ("academic_year__start_date", "number")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("academic_year", "number"),
+                name="unique_semester_number_per_year",
+            ),
+            models.CheckConstraint(
+                condition=Q(number__gte=1), name="semester_number_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(end_date__gt=models.F("start_date")),
+                name="semester_end_after_start",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.academic_year} — {self.name}"

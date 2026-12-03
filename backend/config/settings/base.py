@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "apps.authentication.apps.AuthenticationConfig",
     "apps.health.apps.HealthConfig",
+    "apps.academics.apps.AcademicsConfig",
 ]
 
 MIDDLEWARE = [
