@@ -22,7 +22,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Replace the nested Flutter gitlink with regular source files in the Attendance repository.
 - [x] Attach the securely stored access token to authenticated Flutter API requests.
 - [x] Add Flutter class attendance entry, correction, and shortage review for assigned classes.
-- [x] Add filtered teacher/HOD attendance reports with JSON summaries and CSV export.
+- [x] Add filtered teacher/HOD attendance reports with JSON summaries and CSV/XLSX/PDF export.
 - [x] Add HOD-managed student/subject enrollments with term validation and teacher-scoped reads.
 - [x] Scope attendance rosters by subject enrollment and require active enrollment for attendance entry.
 - [x] Add role-scoped aggregate dashboard summary API with recent attendance totals and shortage counts.
@@ -39,7 +39,8 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add immutable attendance audit history for individual and batch create/update/delete operations, scoped HOD/teacher reads, and Flutter review.
 - [ ] Add broader dashboard aggregates.
 - [ ] Parent SMS integration with configured provider, delivery history, and failure handling; no simulated success.
-- [ ] Add PDF and Excel exports and broader daily/monthly/student/subject/class/department report views.
+- [x] Add dependency-free CSV, XLSX, and PDF attendance report exports with teacher/HOD scope and filtered report data.
+- [ ] Add broader daily/monthly/student/subject/class/department report views.
 - [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
 - [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
 - [ ] Complete setup and API documentation for the remaining implemented features.
@@ -48,9 +49,9 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
-- Django `manage.py test`: 68 tests passed, including scoped aggregate dashboards, enrollment enforcement, and audit creation for individual and batch attendance writes.
+- Django `manage.py test`: 76 tests passed, including scoped aggregate dashboards, enrollment enforcement, attendance audit history, and CSV/XLSX/PDF report export, filtering, and permission coverage.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including dashboard summaries, HOD department/student/teacher/class/academic calendar/subject/assignment management, attendance audit review, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
-- SMS delivery and PDF/Excel exports remain unimplemented.
+- SMS delivery and broader report views remain unimplemented.
 
 ## Known repository and security issues
 
@@ -59,8 +60,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add PDF and Excel attendance report exports and broader report filters/views.
+Review remaining management API permissions and define department-level data scope.
 
-## Latest published commit
+## Latest feature commit
 
-`e9cf580 feat: add Flutter attendance audit history` — pushed to `origin/main`.
+`805be6e feat: add CSV XLSX and PDF report exports` — pushed to `origin/main`.
