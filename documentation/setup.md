@@ -45,6 +45,31 @@ its department. Existing HOD accounts without a department are denied protected
 API access until an administrator assigns one. Department creation is reserved
 for platform administrators; the HOD can view and edit their assigned department.
 
+### Production deployment checks
+
+Use `config.settings.production` behind a trusted HTTPS reverse proxy and run
+the following checks as part of release preparation:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings.production python manage.py check --deploy
+DJANGO_SETTINGS_MODULE=config.settings.production python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=config.settings.production python manage.py migrate
+```
+
+Supply a unique random `DJANGO_SECRET_KEY`, PostgreSQL credentials, exact
+`DJANGO_ALLOWED_HOSTS`, and HTTPS-only `CORS_ALLOWED_ORIGINS` and
+`CSRF_TRUSTED_ORIGINS`. `SECURE_PROXY_SSL_HEADER` trusts
+`X-Forwarded-Proto`; configure the reverse proxy to remove any client-supplied
+value and set the header itself. Do not expose Django directly to untrusted
+networks.
+
+HSTS is enabled for the production host with a one-year max age. HSTS coverage
+for subdomains and browser preload are opt-in through
+`SECURE_HSTS_INCLUDE_SUBDOMAINS=true` and `SECURE_HSTS_PRELOAD=true`. Enable
+either only after every affected hostname supports HTTPS and the domain owner
+has reviewed the long-lived browser behavior. Keep SMS disabled until provider
+credentials and notification policy have been verified in the target environment.
+
 ### Parent SMS notifications
 
 SMS is disabled by default. To enable absence alerts, shortage alerts, or both,

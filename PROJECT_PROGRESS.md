@@ -50,6 +50,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Complete setup and API documentation for the implemented features, including attendance audit history, mobile navigation, report sharing, and SMS history.
 - [x] Add an unauthenticated public dashboard with labeled demo data while protecting staff routes and private student records.
 - [x] Add Material 3 light/dark themes with a persisted preference and visible theme toggle.
+- [x] Make HSTS subdomain/preload settings opt-in and document production proxy and release checks.
 
 ## Verification baseline
 
@@ -69,7 +70,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Review production deployment configuration, operational safeguards, and remaining end-to-end integration needs.
+Complete the OpenAPI schema annotations highlighted by `manage.py check --deploy` warnings.
 
 ## Latest feature commit
 
