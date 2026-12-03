@@ -43,6 +43,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add dependency-free CSV, XLSX, and PDF attendance report exports with teacher/HOD scope and filtered report data.
 - [x] Add grouped daily/monthly/student/subject/class/department attendance summary reports.
 - [ ] Add remaining Flutter management screens, search, and broader responsive navigation.
+- [ ] Add a Flutter screen for scoped parent SMS delivery history.
 - [ ] Expand backend and Flutter automated tests; verify macOS and Android, and iOS where available.
 - [ ] Complete setup and API documentation for the remaining implemented features.
 
@@ -51,7 +52,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including the department screen's HOD edit-only behavior, dashboard summaries, HOD student/teacher/class/academic calendar/subject/assignment management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including dashboard monthly trend display, the department screen's HOD edit-only behavior, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
 - SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Remaining Flutter management screens and broader navigation are still pending.
 
 ## Known repository and security issues
@@ -62,8 +63,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Integrate the monthly dashboard trend into the Flutter dashboard.
+Add a Flutter screen for scoped parent SMS delivery history.
 
 ## Latest feature commit
 
-`c223b16 feat: add monthly dashboard attendance trends` — pushed to `origin/main`.
+`f9eb19c feat: show monthly attendance trend in Flutter` — pushed to `origin/main`.
