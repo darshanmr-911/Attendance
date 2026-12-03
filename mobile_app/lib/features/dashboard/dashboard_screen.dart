@@ -41,6 +41,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 PopupMenuItem(value: '/teachers', child: Text('Teachers')),
                 PopupMenuItem(value: '/departments', child: Text('Departments')),
                 PopupMenuItem(value: '/classes', child: Text('Classes and sections')),
+                PopupMenuItem(value: '/academic-calendar', child: Text('Academic calendar')),
               ],
               icon: const Icon(Icons.manage_accounts_outlined),
             ),
