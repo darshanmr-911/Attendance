@@ -76,4 +76,4 @@ Add continuous integration for backend and Flutter checks on repository updates.
 
 ## Latest feature commit
 
-`3319fef fix: make HSTS subdomain policies opt in` — pushed to `origin/main`.
+`9158bf1 docs: complete OpenAPI endpoint schemas` — pushed to `origin/main`.
