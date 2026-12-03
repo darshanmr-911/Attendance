@@ -27,41 +27,56 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final health = ref.watch(backendHealthProvider);
     final summary = ref.watch(dashboardSummaryProvider);
     final profile = ref.watch(authenticatedProfileProvider);
+    final isHod = profile.asData?.value.role == 'hod';
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
-          IconButton(
-            tooltip: 'Attendance history',
-            onPressed: () => context.push('/attendance-audit'),
-            icon: const Icon(Icons.history),
+          PopupMenuButton<String>(
+            key: Key(isHod ? 'management-menu' : 'staff-tools-menu'),
+            tooltip: 'More',
+            onSelected: (path) => context.push(path),
+            itemBuilder: (context) {
+              final entries = <PopupMenuEntry<String>>[
+                const PopupMenuItem(
+                  value: '/attendance-audit',
+                  child: Text('Attendance history'),
+                ),
+                const PopupMenuItem(
+                  value: '/sms-history',
+                  child: Text('Parent SMS history'),
+                ),
+                const PopupMenuItem(
+                  value: '/reports',
+                  child: Text('Attendance reports'),
+                ),
+              ];
+              if (isHod) {
+                entries
+                  ..add(const PopupMenuDivider())
+                  ..addAll(const [
+                    PopupMenuItem(value: '/students', child: Text('Students')),
+                    PopupMenuItem(value: '/teachers', child: Text('Teachers')),
+                    PopupMenuItem(value: '/departments', child: Text('Departments')),
+                    PopupMenuItem(
+                      value: '/classes',
+                      child: Text('Classes and sections'),
+                    ),
+                    PopupMenuItem(
+                      value: '/academic-calendar',
+                      child: Text('Academic calendar'),
+                    ),
+                    PopupMenuItem(value: '/subjects', child: Text('Subjects')),
+                    PopupMenuItem(
+                      value: '/assignments',
+                      child: Text('Teaching assignments'),
+                    ),
+                  ]);
+              }
+              return entries;
+            },
+            icon: const Icon(Icons.more_vert),
           ),
-          IconButton(
-            tooltip: 'Parent SMS history',
-            onPressed: () => context.push('/sms-history'),
-            icon: const Icon(Icons.sms_outlined),
-          ),
-          IconButton(
-            tooltip: 'Attendance reports',
-            onPressed: () => context.push('/reports'),
-            icon: const Icon(Icons.assessment_outlined),
-          ),
-          if (profile.asData?.value.role == 'hod')
-            PopupMenuButton<String>(
-              key: const Key('management-menu'),
-              tooltip: 'Management',
-              onSelected: (path) => context.push(path),
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: '/students', child: Text('Students')),
-                PopupMenuItem(value: '/teachers', child: Text('Teachers')),
-                PopupMenuItem(value: '/departments', child: Text('Departments')),
-                PopupMenuItem(value: '/classes', child: Text('Classes and sections')),
-                PopupMenuItem(value: '/academic-calendar', child: Text('Academic calendar')),
-                PopupMenuItem(value: '/subjects', child: Text('Subjects')),
-                PopupMenuItem(value: '/assignments', child: Text('Teaching assignments')),
-              ],
-              icon: const Icon(Icons.manage_accounts_outlined),
-            ),
           IconButton(
             tooltip: 'Log out',
             onPressed: () async {

@@ -287,6 +287,13 @@ void main() {
 
     expect(find.text('BSc Computer Science A · CS101'), findsOneWidget);
     expect(find.byKey(const Key('management-menu')), findsNothing);
+    expect(find.byKey(const Key('staff-tools-menu')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('staff-tools-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Parent SMS history'), findsOneWidget);
+    expect(find.text('Attendance reports'), findsOneWidget);
+    await tester.tap(find.text('Dashboard'));
+    await tester.pumpAndSettle();
     expect(find.text('Your classes'), findsOneWidget);
     expect(find.text('Today: 100.00 attendance'), findsOneWidget);
     expect(find.text('Attendance trend · 12 months'), findsOneWidget);
