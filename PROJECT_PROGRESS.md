@@ -20,6 +20,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add attendance percentage and configurable shortage analytics scoped to teacher assignments.
 - [x] Add atomic bulk attendance entry for an assigned class session.
 - [x] Replace the nested Flutter gitlink with regular source files in the Attendance repository.
+- [x] Attach the securely stored access token to authenticated Flutter API requests.
 
 ## Remaining work
 
@@ -38,7 +39,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after attendance changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after attendance changes.
 - Django `manage.py test`: 53 tests passed, including attendance entry, bulk validation, analytics, access scoping, date/class validation, and duplicate prevention.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 6 tests passed. Android/iOS/macOS builds were not run.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 8 tests passed, including stored-token authorization. Android/iOS/macOS builds were not run.
 - SMS delivery and report export workflows remain unimplemented. Subject-level student enrollment is not modeled; assigned teachers currently see the class roster.
 
 ## Known repository and security issues
@@ -52,4 +53,4 @@ Build Flutter attendance entry and shortage review screens against the existing 
 
 ## Latest published commit
 
-`b957c15 feat: add atomic bulk attendance entry` — pushed to `origin/main`.
+`01eb862 build: track Flutter app in Attendance repository` — pushed to `origin/main`.
