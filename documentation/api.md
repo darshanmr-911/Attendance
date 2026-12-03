@@ -65,7 +65,7 @@ Success returns HTTP 205 with an empty body.
 
 ### Profile
 
-`GET /api/v1/auth/profile/` — authenticated profile; returns `id`, `email`, `full_name`, `role` (`hod` or `teacher`), and `date_joined`. New accounts default to the teacher role; trusted administrators assign HOD access.
+`GET /api/v1/auth/profile/` — authenticated profile; returns `id`, `email`, `full_name`, `role` (`hod` or `teacher`), `department` (the assigned department ID for HOD accounts, otherwise null), and `date_joined`. A platform administrator assigns each HOD to one department in Django admin. An HOD account without a department cannot access protected APIs.
 
 ## Dashboard data
 
@@ -73,14 +73,19 @@ Success returns HTTP 205 with an empty body.
 classes, subjects, and departments; today's attendance totals and percentage; a
 seven-day daily attendance summary; and the count of students below the configured
 attendance threshold. The endpoint requires an HOD or teacher account. HODs receive
-college-wide totals; teachers receive totals limited to their own active teaching
-assignments. The response contains no student names or contact details.
+totals limited to their assigned department; teachers receive totals limited to
+their own active teaching assignments. A platform superuser receives college-wide
+totals. The response contains no student names or contact details.
 
 ## Academic management
 
-Academic management endpoints require an authenticated account. Teachers and HODs
-can list and retrieve departments, academic years, and semesters. Only HODs can
-create, update, or delete them.
+Academic management endpoints require an authenticated account. HODs can list,
+retrieve, and update only their assigned department. Only platform superusers can
+create departments. Teachers can read the department on their teacher profile.
+Academic years and semesters are shared institutional calendars; teachers can read
+them, while HODs manage them. HODs manage classes and subjects only in their
+department. Teachers can read classes and subjects only when they have matching
+active teaching assignments.
 
 - `/api/v1/academics/departments/` — department name, code, description, and active state.
 - `/api/v1/academics/academic-years/` — academic year date range and current-year flag. At most one year can be current.
@@ -95,8 +100,9 @@ academic year with semesters cannot be deleted until its semesters are removed.
 ## Student and teacher management
 
 People endpoints require authentication and HOD access for writes. HODs can
-manage `/api/v1/people/students/` records, including student and guardian contact
-fields. Teachers can see roster fields only for students in classes they teach;
+manage `/api/v1/people/students/` records and teacher profiles only within their
+assigned department, including student and guardian contact fields. Teachers can
+see roster fields only for students in classes and subjects they teach;
 guardian and contact fields remain HOD-only. HODs can create teacher accounts
 and profiles at `/api/v1/people/teachers/`; the submitted password is write-only.
 A teacher can read only their own profile, while HODs can list and manage all
@@ -108,7 +114,8 @@ can be enrolled once. Teachers can list only active enrollments for their own
 active class/subject assignments. Student roster requests accept a `subject`
 filter to return only students actively enrolled in that subject.
 
-HODs manage teaching assignments at `/api/v1/assignments/teaching/`. Each class
+HODs manage teaching assignments only in their department at
+`/api/v1/assignments/teaching/`. Each class
 and subject pair can have only one active teacher assignment. Teachers can list
 and view only their own active assignments. A teacher can read a roster only for
 a class with an active assignment; roster responses omit guardian and contact
@@ -118,7 +125,7 @@ fields. HODs retain full student record access.
 
 `/api/v1/attendance/records/` supports authenticated list, retrieve, create,
 update, and delete operations. Teachers can access records for their own active
-assignments; HODs can review and manage all records. Each record contains an
+assignments; HODs can review and manage records only in their department. Each record contains an
 assignment, student, date, status (`present`, `absent`, `late`, or `excused`),
 and optional note. The student must belong to the assignment's class, the date
 must be within the semester, and only active assignments, classes, and students
@@ -137,7 +144,7 @@ batch without partial writes.
 configured attendance threshold by class, subject, and assignment. Present and
 late count as attended; absent counts toward eligible sessions; excused records
 are excluded. Teachers receive results only for their active assignments. HODs
-can review all active assignments. Set `ATTENDANCE_SHORTAGE_THRESHOLD` in the
+receive results only for active assignments in their department. Set `ATTENDANCE_SHORTAGE_THRESHOLD` in the
 backend environment (default `75`); an optional `threshold` query parameter can
 override it for a report. Optional `assignment`, `class_section`, `subject`,
 `date_from`, and `date_to` query parameters narrow the report.
@@ -145,10 +152,9 @@ override it for a report. Optional `assignment`, `class_section`, `subject`,
 ## Reports
 
 `GET /api/v1/reports/attendance/` returns attendance rows and status totals as
-JSON. Add `export=csv` to download the same filtered report as a CSV file. Both
-formats accept `assignment`, `class_section`, `department`, `subject`, `student`,
+JSON. Add `export=csv`, `export=xlsx`, or `export=pdf` to download the same filtered report. All formats accept `assignment`, `class_section`, `department`, `subject`, `student`,
 `date`, `date_from`, `date_to`, and `status` filters. Teachers only see records
-for their own active assignments; HODs can review all records. The export
+for their own active assignments; HODs can review records in their department. Platform superusers can review all records. The export
 contains attendance and academic identifiers, not student or guardian contact
 details.
 

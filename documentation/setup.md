@@ -39,6 +39,12 @@ For a local login account, create a superuser interactively with
 `python manage.py createsuperuser`, or use the user-management instructions in
 [api.md](./api.md) for a regular development user.
 
+HOD accounts must be associated with exactly one department before they can use
+the API. In Django admin, create or edit a user, set its role to `hod`, and set
+its department. Existing HOD accounts without a department are denied protected
+API access until an administrator assigns one. Department creation is reserved
+for platform administrators; the HOD can view and edit their assigned department.
+
 ## Flutter
 
 In another terminal:

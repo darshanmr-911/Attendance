@@ -32,10 +32,10 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Integrate aggregate dashboard summaries into the Flutter home screen.
 - [x] Add HOD student search, creation, and editing in Flutter with role-gated navigation.
 - [x] Add HOD teacher search, account creation, and profile editing in Flutter with role-gated navigation.
-- [x] Add HOD department search, creation, and editing in Flutter with role-gated navigation.
+- [x] Add HOD department viewing and editing in Flutter; department creation is platform-admin-only.
 - [x] Add HOD class/section, academic year/semester, and subject management screens in Flutter.
 - [x] Add HOD teaching assignment management to complete the management navigation.
-- [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
+- [x] Associate each HOD with one department and scope management, attendance, dashboard, audit, and report APIs accordingly; unassigned HODs fail closed.
 - [x] Restrict teacher student-roster subject filters to matching active class assignments and validate subject IDs.
 - [x] Add immutable attendance audit history for individual and batch create/update/delete operations, scoped HOD/teacher reads, and Flutter review.
 - [ ] Add broader dashboard aggregates.
@@ -50,19 +50,20 @@ This checklist is based on the requirements in the project brief pasted into the
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
-- Django `manage.py test`: 78 tests passed, including scoped aggregate dashboards, enrollment enforcement, attendance audit history, CSV/XLSX/PDF export, and teacher subject-filter authorization.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including dashboard summaries, HOD department/student/teacher/class/academic calendar/subject/assignment management, attendance audit review, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 86 tests passed, including cross-department API denial, HOD department scope, teacher assignment scope, reports, and exports.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 29 tests passed, including the department screen's HOD edit-only behavior, dashboard summaries, HOD student/teacher/class/academic calendar/subject/assignment management, attendance audit review, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
 - SMS delivery and broader report views remain unimplemented.
 
 ## Known repository and security issues
 
 - An earlier commit tracked `backend/.env`. The current recovery removes it from the tracked tree and restores `.env.example`; treat any credentials from the historical file as exposed and rotate them.
+- Existing HOD accounts need their department assigned in Django admin after applying migration `0003_user_department`; unassigned HODs are denied protected API access.
 - The previous nested Flutter Git metadata was preserved locally at `/private/tmp/attendalert-mobile-git-backup`; no commits or pushes were made from that repository.
 
 ## Next task
 
-Continue auditing management API permissions and department-level data scope.
+Implement configurable parent SMS notifications with mocked provider tests.
 
 ## Latest feature commit
 
-`1a7b1cb fix: scope student subject filters to teacher assignments` — pushed to `origin/main`.
+`19cfa37 fix: enforce department scoped HOD access` — pushed to `origin/main`.
