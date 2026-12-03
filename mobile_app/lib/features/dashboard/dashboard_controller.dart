@@ -56,6 +56,7 @@ class DashboardSummary {
     required this.present,
     required this.late,
     required this.absent,
+    required this.monthlyActivity,
   });
 
   final int students;
@@ -68,6 +69,7 @@ class DashboardSummary {
   final int present;
   final int late;
   final int absent;
+  final List<DashboardMonthSummary> monthlyActivity;
 
   factory DashboardSummary.fromJson(Map<String, dynamic> json) {
     final counts = json['counts'];
@@ -87,6 +89,45 @@ class DashboardSummary {
       present: value(today, 'present'),
       late: value(today, 'late'),
       absent: value(today, 'absent'),
+      monthlyActivity: (json['monthly_activity'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(DashboardMonthSummary.fromJson)
+          .toList(growable: false),
+    );
+  }
+}
+
+class DashboardMonthSummary {
+  const DashboardMonthSummary({
+    required this.month,
+    required this.present,
+    required this.late,
+    required this.absent,
+    required this.excused,
+    required this.attendancePercentage,
+  });
+
+  final DateTime month;
+  final int present;
+  final int late;
+  final int absent;
+  final int excused;
+  final String? attendancePercentage;
+
+  factory DashboardMonthSummary.fromJson(Map<String, dynamic> json) {
+    final value = json['month'];
+    final month = value is String ? DateTime.tryParse('$value-01') : null;
+    if (month == null) {
+      throw const ApiException('The server returned an invalid monthly summary.');
+    }
+    int count(String key) => json[key] is int ? json[key] as int : 0;
+    return DashboardMonthSummary(
+      month: month,
+      present: count('present'),
+      late: count('late'),
+      absent: count('absent'),
+      excused: count('excused'),
+      attendancePercentage: json['attendance_percentage'] as String?,
     );
   }
 }

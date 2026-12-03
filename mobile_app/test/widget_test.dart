@@ -242,6 +242,18 @@ void main() {
             },
             'shortage_count': 2,
             'recent_activity': <Object>[],
+            'monthly_activity': [
+              {
+                'month': '2026-09',
+                'present': 4,
+                'late': 1,
+                'absent': 1,
+                'excused': 0,
+                'eligible_sessions': 6,
+                'attended_sessions': 5,
+                'attendance_percentage': '83.33',
+              },
+            ],
           };
         case '/auth/profile/':
           body = {
@@ -274,11 +286,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('BSc Computer Science A · CS101'), findsOneWidget);
-    expect(find.text('A Student'), findsOneWidget);
     expect(find.byKey(const Key('management-menu')), findsNothing);
     expect(find.text('Your classes'), findsOneWidget);
     expect(find.text('Today: 100.00 attendance'), findsOneWidget);
+    expect(find.text('Attendance trend · 12 months'), findsOneWidget);
+    expect(find.text('Sep'), findsOneWidget);
     expect(find.text('Shortages'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    expect(find.text('A Student'), findsOneWidget);
     final today = DateTime.now();
     final dateKey =
         '${today.year.toString().padLeft(4, '0')}-'
