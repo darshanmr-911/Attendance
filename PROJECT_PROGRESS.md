@@ -32,6 +32,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Integrate aggregate dashboard summaries into the Flutter home screen.
 - [x] Add HOD student search, creation, and editing in Flutter with role-gated navigation.
 - [x] Add HOD teacher search, account creation, and profile editing in Flutter with role-gated navigation.
+- [x] Add HOD department search, creation, and editing in Flutter with role-gated navigation.
 - [ ] Complete the HOD/teacher management navigation and screens.
 - [ ] Apply role permissions across all remaining management APIs and define department-level data scope.
 - [ ] Add attendance audit history beyond current record updates and broader dashboard aggregates.
@@ -46,7 +47,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py test`: 66 tests passed, including scoped aggregate dashboards and enrollment enforcement for single and batch entry.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 17 tests passed, including dashboard summaries, HOD student/teacher management, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 19 tests passed, including dashboard summaries, HOD department/student/teacher management, subject-filtered roster requests, JWT requests, batch entry, correction, and shortage review. Android/iOS/macOS builds were not run.
 - SMS delivery and PDF/Excel exports remain unimplemented.
 
 ## Known repository and security issues
@@ -56,8 +57,8 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Add HOD academic management screens, then add attendance audit history.
+Add HOD class, subject, year, and semester management screens, then add attendance audit history.
 
 ## Latest published commit
 
-`02b614b feat: add HOD student management screen` — pushed to `origin/main` before teacher management UI.
+`5736bef feat: add HOD teacher management screen` — pushed to `origin/main` before department management UI.

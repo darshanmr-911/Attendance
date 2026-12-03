@@ -32,18 +32,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         title: const Text('Dashboard'),
         actions: [
           if (profile.asData?.value.role == 'hod')
-            IconButton(
-              key: const Key('manage-students'),
-              tooltip: 'Manage students',
-              onPressed: () => context.push('/students'),
-              icon: const Icon(Icons.groups_outlined),
-            ),
-          if (profile.asData?.value.role == 'hod')
-            IconButton(
-              key: const Key('manage-teachers'),
-              tooltip: 'Manage teachers',
-              onPressed: () => context.push('/teachers'),
-              icon: const Icon(Icons.badge_outlined),
+            PopupMenuButton<String>(
+              key: const Key('management-menu'),
+              tooltip: 'Management',
+              onSelected: (path) => context.push(path),
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: '/students', child: Text('Students')),
+                PopupMenuItem(value: '/teachers', child: Text('Teachers')),
+                PopupMenuItem(value: '/departments', child: Text('Departments')),
+              ],
+              icon: const Icon(Icons.manage_accounts_outlined),
             ),
           IconButton(
             tooltip: 'Log out',

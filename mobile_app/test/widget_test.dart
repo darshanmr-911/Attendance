@@ -116,15 +116,17 @@ void main() {
 
     expect(find.text('AttendAlert API: healthy'), findsOneWidget);
     expect(find.text('College overview'), findsOneWidget);
-    expect(find.byKey(const Key('manage-teachers')), findsOneWidget);
-    expect(find.byKey(const Key('manage-students')), findsOneWidget);
+    expect(find.byKey(const Key('management-menu')), findsOneWidget);
     expect(
       find.text(
         'No active teaching assignments are available.',
       ),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const Key('manage-students')));
+    await tester.tap(find.byKey(const Key('management-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Departments'), findsOneWidget);
+    await tester.tap(find.text('Students').last);
     await tester.pumpAndSettle();
     expect(find.text('Students'), findsOneWidget);
   });
@@ -273,8 +275,7 @@ void main() {
 
     expect(find.text('BSc Computer Science A · CS101'), findsOneWidget);
     expect(find.text('A Student'), findsOneWidget);
-    expect(find.byKey(const Key('manage-students')), findsNothing);
-    expect(find.byKey(const Key('manage-teachers')), findsNothing);
+    expect(find.byKey(const Key('management-menu')), findsNothing);
     expect(find.text('Your classes'), findsOneWidget);
     expect(find.text('Today: 100.00 attendance'), findsOneWidget);
     expect(find.text('Shortages'), findsOneWidget);

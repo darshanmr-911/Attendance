@@ -52,6 +52,6 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Filtered attendance reports with teacher-scoped JSON results and CSV export
 - Role-scoped aggregate dashboard summaries with recent attendance totals
 - Student/subject enrollment management and enrollment-aware attendance rosters
-- Flutter login form, secure token storage, role-aware aggregate dashboard, HOD student and teacher search/create/edit, class attendance entry/correction, and shortage review
+- Flutter login form, secure token storage, role-aware aggregate dashboard, HOD department/student/teacher management, class attendance entry/correction, and shortage review
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the remaining implementation plan. Production use still requires the remaining department-scope controls, delivery/export features, and deployment safeguards.
