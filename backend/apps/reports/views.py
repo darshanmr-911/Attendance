@@ -4,9 +4,16 @@ from django.db.models import Count, F, Q
 from django.db.models.functions import ExtractMonth, ExtractYear
 from django.http import HttpResponse, StreamingHttpResponse
 from django.utils.dateparse import parse_date
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiTypes,
+    extend_schema,
+    inline_serializer,
+)
 
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
@@ -36,6 +43,46 @@ class AttendanceReportView(APIView):
         "note",
     )
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name, OpenApiTypes.INT, OpenApiParameter.QUERY)
+            for name in (
+                "assignment",
+                "class_section",
+                "department",
+                "subject",
+                "student",
+            )
+        ] + [
+            OpenApiParameter(name, OpenApiTypes.DATE, OpenApiParameter.QUERY)
+            for name in ("date", "date_from", "date_to")
+        ] + [
+            OpenApiParameter(
+                "status", OpenApiTypes.STR, OpenApiParameter.QUERY,
+                enum=("present", "absent", "late", "excused"),
+            ),
+            OpenApiParameter(
+                "export", OpenApiTypes.STR, OpenApiParameter.QUERY,
+                enum=("json", "csv", "xlsx", "pdf"),
+            ),
+        ],
+        responses={
+            (200, "application/json"): inline_serializer(
+                name="AttendanceReportResponse",
+                fields={
+                    "count": serializers.IntegerField(),
+                    "summary": serializers.DictField(child=serializers.IntegerField()),
+                    "results": serializers.ListField(child=serializers.DictField()),
+                },
+            ),
+            (200, "text/csv"): OpenApiTypes.BINARY,
+            (
+                200,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ): OpenApiTypes.BINARY,
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+        },
+    )
     def get(self, request, *args, **kwargs):
         queryset = AttendanceRecord.objects.select_related(
             "student",
@@ -213,6 +260,34 @@ class AttendanceSummaryReportView(APIView):
         "department": ("department_id", "department_code", "department_name"),
     }
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "group_by", OpenApiTypes.STR, OpenApiParameter.QUERY,
+                enum=("day", "month", "student", "subject", "class", "department"),
+            ),
+            *[
+                OpenApiParameter(name, OpenApiTypes.INT, OpenApiParameter.QUERY)
+                for name in (
+                    "assignment",
+                    "class_section",
+                    "department",
+                    "subject",
+                    "student",
+                )
+            ],
+            OpenApiParameter("date_from", OpenApiTypes.DATE, OpenApiParameter.QUERY),
+            OpenApiParameter("date_to", OpenApiTypes.DATE, OpenApiParameter.QUERY),
+        ],
+        responses=inline_serializer(
+            name="AttendanceSummaryReportResponse",
+            fields={
+                "group_by": serializers.CharField(),
+                "count": serializers.IntegerField(),
+                "results": serializers.ListField(child=serializers.DictField()),
+            },
+        ),
+    )
     def get(self, request, *args, **kwargs):
         group_by = request.query_params.get("group_by", "day")
         if group_by not in self.groupings:

@@ -1,4 +1,10 @@
 from django.db.models import F
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiTypes,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ModelViewSet
 
@@ -18,6 +24,8 @@ class TeacherProfileViewSet(ModelViewSet):
     serializer_class = TeacherProfileSerializer
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return TeacherProfile.objects.none()
         user = self.request.user
         queryset = TeacherProfile.objects.select_related("user", "department")
         if user.is_superuser:
@@ -35,6 +43,13 @@ class TeacherProfileViewSet(ModelViewSet):
         return [permission_class()]
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("subject", OpenApiTypes.INT, OpenApiParameter.QUERY)
+        ]
+    )
+)
 class StudentViewSet(ModelViewSet):
     queryset = Student.objects.select_related(
         "class_section", "class_section__department", "class_section__academic_year"
@@ -50,6 +65,8 @@ class StudentViewSet(ModelViewSet):
         return [permission_class()]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return self.queryset.none()
         user = self.request.user
         if user.is_superuser:
             queryset = self.queryset
@@ -83,6 +100,8 @@ class StudentViewSet(ModelViewSet):
         return queryset
 
     def get_serializer_class(self):
+        if getattr(self, "swagger_fake_view", False):
+            return StudentSerializer
         user = self.request.user
         if user.is_superuser or user.role == User.Role.HOD:
             return StudentSerializer
@@ -94,6 +113,8 @@ class StudentSubjectEnrollmentViewSet(ModelViewSet):
     filterset_fields = ("student", "subject", "is_active")
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return StudentSubjectEnrollment.objects.none()
         user = self.request.user
         queryset = StudentSubjectEnrollment.objects.select_related("student__class_section", "subject")
         if user.is_superuser:

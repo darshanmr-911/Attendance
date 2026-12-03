@@ -12,6 +12,8 @@ class TeachingAssignmentViewSet(ModelViewSet):
     filterset_fields = ("teacher", "class_section", "subject", "is_active")
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return TeachingAssignment.objects.none()
         user = self.request.user
         queryset = TeachingAssignment.objects.select_related(
             "teacher__user", "teacher__department", "class_section", "subject"

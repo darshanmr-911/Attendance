@@ -3,10 +3,16 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.db.models import Count, Q
 from django.utils.dateparse import parse_date
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiTypes,
+    extend_schema,
+    inline_serializer,
+)
 
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
@@ -27,6 +33,59 @@ def _optional_date(params, name):
 class AttendanceShortageView(APIView):
     permission_classes = (IsHODOrTeacher,)
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("threshold", OpenApiTypes.STR, OpenApiParameter.QUERY),
+            OpenApiParameter("date_from", OpenApiTypes.DATE, OpenApiParameter.QUERY),
+            OpenApiParameter("date_to", OpenApiTypes.DATE, OpenApiParameter.QUERY),
+            OpenApiParameter("assignment", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter("class_section", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter("subject", OpenApiTypes.INT, OpenApiParameter.QUERY),
+        ],
+        responses=inline_serializer(
+            name="AttendanceShortageResponse",
+            fields={
+                "threshold": serializers.CharField(),
+                "shortages": serializers.ListField(
+                    child=inline_serializer(
+                        name="AttendanceShortage",
+                        fields={
+                            "assignment": serializers.IntegerField(),
+                            "class_section": inline_serializer(
+                                name="AttendanceShortageClass",
+                                fields={
+                                    "id": serializers.IntegerField(),
+                                    "name": serializers.CharField(),
+                                    "section": serializers.CharField(),
+                                },
+                            ),
+                            "subject": inline_serializer(
+                                name="AttendanceShortageSubject",
+                                fields={
+                                    "id": serializers.IntegerField(),
+                                    "code": serializers.CharField(),
+                                    "name": serializers.CharField(),
+                                },
+                            ),
+                            "student": inline_serializer(
+                                name="AttendanceShortageStudent",
+                                fields={
+                                    "id": serializers.IntegerField(),
+                                    "student_id": serializers.CharField(),
+                                    "full_name": serializers.CharField(),
+                                    "roll_number": serializers.CharField(),
+                                },
+                            ),
+                            "attended_sessions": serializers.IntegerField(),
+                            "eligible_sessions": serializers.IntegerField(),
+                            "attendance_percentage": serializers.CharField(),
+                            "threshold": serializers.CharField(),
+                        },
+                    )
+                ),
+            },
+        )
+    )
     def get(self, request, *args, **kwargs):
         threshold_value = request.query_params.get(
             "threshold", settings.ATTENDANCE_SHORTAGE_THRESHOLD

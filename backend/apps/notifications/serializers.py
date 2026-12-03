@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 
 from apps.authentication.models import User
 
@@ -19,12 +20,14 @@ class SmsNotificationSerializer(serializers.ModelSerializer):
             "provider_response", "last_error", "next_retry_at", "created_at",
         )
 
+    @extend_schema_field(serializers.CharField())
     def get_recipient(self, notification):
         request = self.context.get("request")
         if request and request.user.role == User.Role.TEACHER:
             return f"••••{notification.recipient[-4:]}"
         return notification.recipient
 
+    @extend_schema_field(serializers.JSONField())
     def get_provider_response(self, notification):
         response = notification.provider_response
         request = self.context.get("request")

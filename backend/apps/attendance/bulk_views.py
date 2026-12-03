@@ -2,6 +2,7 @@ from django.db import transaction
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema
 
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
@@ -17,6 +18,10 @@ from .serializers import AttendanceRecordSerializer
 class AttendanceBatchView(APIView):
     permission_classes = (IsHODOrTeacher,)
 
+    @extend_schema(
+        request=AttendanceBatchSerializer,
+        responses={201: AttendanceRecordSerializer(many=True)},
+    )
     def post(self, request, *args, **kwargs):
         user = request.user
         if not user.is_superuser:

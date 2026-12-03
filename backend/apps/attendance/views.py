@@ -1,9 +1,16 @@
 from django.db import transaction
+from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.views import APIView
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiTypes,
+    extend_schema,
+    inline_serializer,
+)
 
 from apps.authentication.models import User
 from apps.authentication.permissions import IsHODOrTeacher
@@ -49,6 +56,8 @@ class AttendanceRecordViewSet(ModelViewSet):
         return super().update(request, *args, **kwargs)
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return AttendanceRecord.objects.none()
         user = self.request.user
         queryset = AttendanceRecord.objects.select_related(
             "assignment__teacher__user", "assignment__class_section", "assignment__subject", "student"
@@ -128,6 +137,26 @@ class AttendanceAuditView(APIView):
     permission_classes = (IsHODOrTeacher,)
     pagination_class = AttendanceAuditPagination
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("assignment", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter(
+                "action", OpenApiTypes.STR, OpenApiParameter.QUERY,
+                enum=("created", "updated", "deleted"),
+            ),
+            OpenApiParameter("page", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter("page_size", OpenApiTypes.INT, OpenApiParameter.QUERY),
+        ],
+        responses=inline_serializer(
+            name="AttendanceAuditPage",
+            fields={
+                "count": serializers.IntegerField(),
+                "next": serializers.URLField(allow_null=True),
+                "previous": serializers.URLField(allow_null=True),
+                "results": AttendanceAuditEventSerializer(many=True),
+            },
+        ),
+    )
     def get(self, request, *args, **kwargs):
         events = AttendanceAuditEvent.objects.select_related(
             "actor", "assignment__teacher__user", "assignment__class_section", "assignment__subject"

@@ -12,6 +12,8 @@ class SmsNotificationViewSet(ReadOnlyModelViewSet):
     filterset_fields = ("status", "notification_type", "assignment")
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return SmsNotification.objects.none()
         user = self.request.user
         queryset = SmsNotification.objects.select_related(
             "student", "assignment__class_section"

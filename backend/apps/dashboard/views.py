@@ -5,8 +5,10 @@ from django.conf import settings
 from django.db.models import Count, F, Q
 from django.db.models.functions import ExtractMonth, ExtractYear
 from django.utils import timezone
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from apps.academics.models import ClassSection, Department, Subject
 from apps.assignments.models import TeachingAssignment
@@ -19,6 +21,67 @@ from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
 class DashboardSummaryView(APIView):
     permission_classes = (IsHODOrTeacher,)
 
+    @extend_schema(
+        responses=inline_serializer(
+            name="DashboardSummaryResponse",
+            fields={
+                "role": serializers.ChoiceField(choices=("hod", "teacher")),
+                "counts": inline_serializer(
+                    name="DashboardEntityCounts",
+                    fields={
+                        name: serializers.IntegerField()
+                        for name in (
+                            "students",
+                            "teachers",
+                            "classes",
+                            "subjects",
+                            "departments",
+                        )
+                    },
+                ),
+                "today": inline_serializer(
+                    name="DashboardTodayAttendance",
+                    fields={
+                        **{
+                            name: serializers.IntegerField()
+                            for name in ("present", "late", "absent", "excused")
+                        },
+                        "eligible_sessions": serializers.IntegerField(),
+                        "attended_sessions": serializers.IntegerField(),
+                        "attendance_percentage": serializers.CharField(allow_null=True),
+                    },
+                ),
+                "shortage_count": serializers.IntegerField(),
+                "recent_activity": serializers.ListField(
+                    child=inline_serializer(
+                        name="DashboardDailyAttendance",
+                        fields={
+                            "date": serializers.DateField(),
+                            **{
+                                name: serializers.IntegerField()
+                                for name in ("present", "late", "absent", "excused")
+                            },
+                        },
+                    )
+                ),
+                "monthly_activity": serializers.ListField(
+                    child=inline_serializer(
+                        name="DashboardMonthlyAttendance",
+                        fields={
+                            "month": serializers.CharField(),
+                            **{
+                                name: serializers.IntegerField()
+                                for name in ("present", "late", "absent", "excused")
+                            },
+                            "eligible_sessions": serializers.IntegerField(),
+                            "attended_sessions": serializers.IntegerField(),
+                            "attendance_percentage": serializers.CharField(allow_null=True),
+                        },
+                    )
+                ),
+            },
+        )
+    )
     def get(self, request, *args, **kwargs):
         user = request.user
         is_hod = user.is_superuser or user.role == User.Role.HOD

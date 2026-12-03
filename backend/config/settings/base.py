@@ -181,9 +181,25 @@ if SMS_ABSENCE_NOTIFICATIONS_ENABLED or SMS_SHORTAGE_NOTIFICATIONS_ENABLED:
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "AttendAlert API",
-    "DESCRIPTION": "Version 1 API for AttendAlert authentication and service health.",
+    "DESCRIPTION": (
+        "Version 1 API for role-scoped academic management, attendance, analytics, "
+        "reporting, and parent notifications."
+    ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "AttendanceStatusEnum": [
+            ("present", "Present"),
+            ("absent", "Absent"),
+            ("late", "Late"),
+            ("excused", "Excused"),
+        ],
+        "SmsNotificationStatusEnum": [
+            ("pending", "Pending"),
+            ("sent", "Accepted by provider"),
+            ("failed", "Failed"),
+        ],
+    },
 }
 
 LOG_LEVEL = os.getenv("DJANGO_LOG_LEVEL", "INFO").upper()

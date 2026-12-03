@@ -51,12 +51,14 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add an unauthenticated public dashboard with labeled demo data while protecting staff routes and private student records.
 - [x] Add Material 3 light/dark themes with a persisted preference and visible theme toggle.
 - [x] Make HSTS subdomain/preload settings opt-in and document production proxy and release checks.
+- [x] Add complete request/response/filter metadata to the OpenAPI schema and resolve schema-generation warnings.
 
 ## Verification baseline
 
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
+- OpenAPI `manage.py spectacular --validate --fail-on-warn`: passed with no schema warnings or errors; production `manage.py check --deploy`: passed with explicit production HSTS settings.
 - Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 34 tests passed, including persisted theme preference, public dashboard and demo-data access, dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
 - Flutter 3.47.5 debug builds: Android APK, iOS simulator app, and macOS app all built successfully with `share_plus` and `shared_preferences` registered.
 - Narrow-screen Flutter navigation groups history, SMS, reports, and HOD management in a single overflow menu; `flutter analyze` and all 32 widget/unit tests passed after the change.
@@ -70,7 +72,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Next task
 
-Complete the OpenAPI schema annotations highlighted by `manage.py check --deploy` warnings.
+Add continuous integration for backend and Flutter checks on repository updates.
 
 ## Latest feature commit
 
