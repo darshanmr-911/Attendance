@@ -194,6 +194,30 @@ class PeopleManagementApiTests(APITestCase):
         self.assertEqual(invalid_phone.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("guardian_phone", invalid_phone.data)
 
+    def test_hod_can_update_and_retrieve_student_guardian_phone(self):
+        class_section = self.create_class_section()
+        student = Student.objects.create(
+            student_id="STU-PARENT-1",
+            class_section=class_section,
+            roll_number="01",
+            full_name="Student Parent Update",
+        )
+        self.client.force_authenticate(self.hod)
+
+        updated = self.client.patch(
+            f"/api/v1/people/students/{student.pk}/",
+            {"guardian_name": "Updated Guardian", "guardian_phone": "+91 99876-54321"},
+            format="json",
+        )
+        retrieved = self.client.get(f"/api/v1/people/students/{student.pk}/")
+
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertEqual(updated.data["guardian_name"], "Updated Guardian")
+        self.assertEqual(updated.data["guardian_phone"], "+919987654321")
+        self.assertEqual(retrieved.data["guardian_phone"], "+919987654321")
+        student.refresh_from_db()
+        self.assertEqual(student.guardian_phone, "+919987654321")
+
     def test_hod_cannot_read_or_create_students_in_another_department(self):
         other_department = Department.objects.create(name="Mathematics", code="MATH")
         foreign_class = self.create_class_section(department=other_department)
