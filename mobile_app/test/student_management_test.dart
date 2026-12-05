@@ -30,13 +30,17 @@ class _MockAdapter implements HttpClientAdapter {
     return ResponseBody.fromString(
       jsonEncode(response),
       options.method == 'POST' ? 201 : 200,
-      headers: {Headers.contentTypeHeader: ['application/json']},
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
     );
   }
 }
 
 void main() {
-  testWidgets('HOD can search students and add a student to a class', (tester) async {
+  testWidgets('HOD can search students and add a student to a class', (
+    tester,
+  ) async {
     Map<String, dynamic>? createdStudent;
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
     final adapter = _MockAdapter((options) {
@@ -45,12 +49,11 @@ void main() {
         return createdStudent!;
       }
       if (options.path == '/people/students/') {
-        return createdStudent == null ? <Object>[] : [
-          {
-            'id': 1,
-            ...createdStudent!,
-          },
-        ];
+        return createdStudent == null
+            ? <Object>[]
+            : [
+                {'id': 1, ...createdStudent!},
+              ];
       }
       if (options.path == '/academics/classes/') {
         return [
@@ -67,7 +70,10 @@ void main() {
           apiClientProvider.overrideWith((ref) => dio),
           authenticatedProfileProvider.overrideWith(
             (ref) async => const AuthenticatedProfile(
-              id: 'hod-id', email: 'hod@example.com', fullName: 'HOD', role: 'hod',
+              id: 'hod-id',
+              email: 'hod@example.com',
+              fullName: 'HOD',
+              role: 'hod',
             ),
           ),
         ],
@@ -84,19 +90,27 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'STU-1');
     await tester.enterText(find.byType(TextFormField).at(1), '01');
     await tester.enterText(find.byType(TextFormField).at(2), 'Ada Student');
+    await tester.enterText(find.byType(TextFormField).at(4), '+919876543210');
+    await tester.enterText(find.byType(TextFormField).at(5), 'Parent Student');
+    await tester.enterText(find.byType(TextFormField).at(6), '+919123456789');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(createdStudent?['student_id'], 'STU-1');
     expect(createdStudent?['class_section'], 7);
     expect(createdStudent?['full_name'], 'Ada Student');
+    expect(createdStudent?['phone'], '+919876543210');
+    expect(createdStudent?['guardian_name'], 'Parent Student');
+    expect(createdStudent?['guardian_phone'], '+919123456789');
     expect(find.text('Ada Student'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('student-search')), 'missing');
     await tester.pumpAndSettle();
     expect(find.text('No students match this search.'), findsOneWidget);
   });
 
-  testWidgets('HOD can deactivate a student from the edit form', (tester) async {
+  testWidgets('HOD can deactivate a student from the edit form', (
+    tester,
+  ) async {
     Map<String, dynamic>? patchBody;
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
     dio.httpClientAdapter = _MockAdapter((options) {
@@ -121,7 +135,9 @@ void main() {
         ];
       }
       if (options.path == '/academics/classes/') {
-        return [{'id': 7, 'name': 'BSc Computer Science', 'section': 'A'}];
+        return [
+          {'id': 7, 'name': 'BSc Computer Science', 'section': 'A'},
+        ];
       }
       throw StateError('Unexpected route: ${options.path}');
     });
@@ -132,7 +148,10 @@ void main() {
           apiClientProvider.overrideWith((ref) => dio),
           authenticatedProfileProvider.overrideWith(
             (ref) async => const AuthenticatedProfile(
-              id: 'hod-id', email: 'hod@example.com', fullName: 'HOD', role: 'hod',
+              id: 'hod-id',
+              email: 'hod@example.com',
+              fullName: 'HOD',
+              role: 'hod',
             ),
           ),
         ],
@@ -142,7 +161,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('student-2')));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -250));
+    await tester.drag(
+      find.byType(SingleChildScrollView).last,
+      const Offset(0, -250),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
     await tester.tap(find.text('Save'));
@@ -151,7 +173,78 @@ void main() {
     expect(patchBody?['is_active'], isFalse);
   });
 
-  testWidgets('teacher does not get HOD student write controls', (tester) async {
+  testWidgets(
+    'student details show guardian contact and require deactivation confirmation',
+    (tester) async {
+      Map<String, dynamic>? patchBody;
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
+      dio.httpClientAdapter = _MockAdapter((options) {
+        if (options.path == '/people/students/3/' &&
+            options.method == 'PATCH') {
+          patchBody = options.data as Map<String, dynamic>;
+          return patchBody!;
+        }
+        if (options.path == '/people/students/') {
+          return [
+            {
+              'id': 3,
+              'student_id': 'STU-3',
+              'class_section': 7,
+              'roll_number': '03',
+              'full_name': 'Lin Student',
+              'email': 'lin@example.com',
+              'phone': '+919876543210',
+              'guardian_name': 'Parent Lin',
+              'guardian_phone': '+919123456789',
+              'is_active': true,
+            },
+          ];
+        }
+        throw StateError('Unexpected route: ${options.path}');
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWith((ref) => dio),
+            authenticatedProfileProvider.overrideWith(
+              (ref) async => const AuthenticatedProfile(
+                id: 'hod-id',
+                email: 'hod@example.com',
+                fullName: 'HOD',
+                role: 'hod',
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: StudentManagementScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('student-details-3')));
+      await tester.pumpAndSettle();
+      expect(find.text('Guardian: Parent Lin'), findsOneWidget);
+      expect(find.text('Guardian phone: +919123456789'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('student-deactivate')));
+      await tester.pumpAndSettle();
+      expect(find.text('Deactivate student?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(patchBody, isNull);
+
+      await tester.tap(find.byKey(const Key('student-details-3')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('student-deactivate')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-student-deactivation')));
+      await tester.pumpAndSettle();
+      expect(patchBody?['is_active'], isFalse);
+    },
+  );
+
+  testWidgets('teacher does not get HOD student write controls', (
+    tester,
+  ) async {
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
     dio.httpClientAdapter = _MockAdapter((options) => <Object>[]);
 
@@ -161,7 +254,10 @@ void main() {
           apiClientProvider.overrideWith((ref) => dio),
           authenticatedProfileProvider.overrideWith(
             (ref) async => const AuthenticatedProfile(
-              id: 'teacher-id', email: 'teacher@example.com', fullName: 'Teacher', role: 'teacher',
+              id: 'teacher-id',
+              email: 'teacher@example.com',
+              fullName: 'Teacher',
+              role: 'teacher',
             ),
           ),
         ],
@@ -171,6 +267,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('student-add')), findsNothing);
-    expect(find.text('Student management is available to HOD users.'), findsOneWidget);
+    expect(
+      find.text('Student management is available to HOD users.'),
+      findsOneWidget,
+    );
   });
 }
