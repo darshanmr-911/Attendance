@@ -150,12 +150,49 @@ class PeopleManagementApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(create_response.data["guardian_phone"], "+91 9123456789")
+        self.assertEqual(create_response.data["guardian_phone"], "+919123456789")
 
         self.client.force_authenticate(self.teacher)
         list_response = self.client.get("/api/v1/people/students/")
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(list_response.data, [])
+
+    def test_student_registration_normalizes_usn_and_phone_and_rejects_duplicates(self):
+        class_section = self.create_class_section()
+        Student.objects.create(
+            student_id="CSE-2001",
+            class_section=class_section,
+            roll_number="01",
+            full_name="Existing Student",
+        )
+        self.client.force_authenticate(self.hod)
+
+        duplicate = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": " cse-2001 ",
+                "class_section": class_section.pk,
+                "roll_number": "02",
+                "full_name": "Duplicate USN",
+            },
+            format="json",
+        )
+        invalid_phone = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": "CSE-2002",
+                "class_section": class_section.pk,
+                "roll_number": "02",
+                "full_name": "Invalid Phone",
+                "guardian_phone": "not-a-phone",
+            },
+            format="json",
+        )
+
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("student_id", duplicate.data)
+        self.assertEqual(invalid_phone.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("guardian_phone", invalid_phone.data)
 
     def test_hod_cannot_read_or_create_students_in_another_department(self):
         other_department = Department.objects.create(name="Mathematics", code="MATH")

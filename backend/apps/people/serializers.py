@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
@@ -99,6 +101,21 @@ class StudentSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id", "created_at", "updated_at")
 
+    def validate_student_id(self, value):
+        value = value.strip().upper()
+        duplicates = Student.objects.filter(student_id__iexact=value)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError("A student with this USN / register number already exists.")
+        return value
+
+    def validate_phone(self, value):
+        return _normalize_student_phone(value)
+
+    def validate_guardian_phone(self, value):
+        return _normalize_student_phone(value)
+
     def validate(self, attrs):
         class_section = attrs.get(
             "class_section", getattr(self.instance, "class_section", None)
@@ -125,6 +142,15 @@ class StudentSerializer(serializers.ModelSerializer):
                 {"class_section": "You can manage students only in your department."}
             )
         return attrs
+
+
+def _normalize_student_phone(value):
+    value = re.sub(r"[\s().-]", "", value)
+    if value and not re.fullmatch(r"\+[1-9]\d{7,14}", value):
+        raise serializers.ValidationError(
+            "Enter a valid phone number in international format, such as +919876543210."
+        )
+    return value
 
 
 class TeacherStudentRosterSerializer(serializers.ModelSerializer):
