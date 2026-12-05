@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import F
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -98,6 +99,12 @@ class StudentViewSet(ModelViewSet):
                     class_section__teaching_assignments__is_active=True,
                 )
         return queryset
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save(update_fields=("is_active", "updated_at"))
+        instance.subject_enrollments.filter(is_active=True).update(is_active=False)
 
     def get_serializer_class(self):
         if getattr(self, "swagger_fake_view", False):
