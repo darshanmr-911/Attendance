@@ -157,6 +157,13 @@ void main() {
       ),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const Key('dashboard-students')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('student-search')), findsOneWidget);
+    expect(find.byKey(const Key('student-add')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('management-menu')));
     await tester.pumpAndSettle();
     expect(find.text('Departments'), findsOneWidget);
