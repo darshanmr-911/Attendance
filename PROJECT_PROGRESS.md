@@ -48,6 +48,9 @@ This checklist is based on the requirements in the project brief pasted into the
 - [x] Add mobile XLSX/PDF report download and native sharing actions.
 - [x] Expand backend and Flutter automated tests; verify Android, iOS simulator, and macOS debug builds.
 - [x] Complete setup and API documentation for the implemented features, including attendance audit history, mobile navigation, report sharing, and SMS history.
+- [x] Fix dashboard Students navigation and connect it to the HOD student-management screen.
+- [x] Validate student USNs and E.164 phone numbers, show guardian details to HODs, confirm student deactivation, and preserve records on API deletion.
+- [x] Cover student registration, guardian phone updates, and soft deletion with backend and Flutter tests.
 - [x] Add an unauthenticated public dashboard with labeled demo data while protecting staff routes and private student records.
 - [x] Add Material 3 light/dark themes with a persisted preference and visible theme toggle.
 - [x] Make HSTS subdomain/preload settings opt-in and document production proxy and release checks.
@@ -63,7 +66,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
 - OpenAPI `manage.py spectacular --validate --fail-on-warn`: passed with no schema warnings or errors; production `manage.py check --deploy`: passed with explicit production HSTS settings.
-- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 34 tests passed, including persisted theme preference, public dashboard and demo-data access, dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
+- Flutter 3.47.5 `flutter analyze`: passed; `flutter test`: 34 tests passed, including student registration and details, confirmed deactivation, persisted theme preference, public dashboard and demo-data access, dashboard monthly trends, scoped SMS history, grouped attendance report and CSV clipboard export, HOD management, attendance audit review, JWT requests, batch entry, correction, and shortage review.
 - Flutter 3.47.5 debug builds: Android APK, iOS simulator app, and macOS app all built successfully with `share_plus` and `shared_preferences` registered.
 - GitHub Actions run [#1](https://github.com/darshanmr-911/Attendance/actions/runs/47201549008): backend configuration/migration checks, strict OpenAPI validation, Django tests, Flutter analysis/tests, and Android debug APK build all passed on push commit `ad8de61`.
 - GitHub Actions run [#3](https://github.com/darshanmr-911/Attendance/actions/runs/47203082162): production `check --deploy` reported no issues using generated CI-only credentials; Django tests, OpenAPI validation, Flutter analysis/tests, and Android debug APK build all passed on `e3c33f1`.
@@ -71,6 +74,7 @@ This checklist is based on the requirements in the project brief pasted into the
 - GitHub Actions run [#7](https://github.com/darshanmr-911/Attendance/actions/runs/47206382374): full backend and Flutter pipeline, including deployment static/Gunicorn checks and Android APK, passed after the SMS cron documentation update.
 - Narrow-screen Flutter navigation groups history, SMS, reports, and HOD management in a single overflow menu; `flutter analyze` and all 32 widget/unit tests passed after the change.
 - SMS sending remains disabled by default and has not been verified against a live Twilio account; tests use mocked provider calls. Production deployment and live provider verification remain operational tasks.
+- Student-management verification: Django `check` passed, 103 backend tests passed, and `makemigrations --check --dry-run` found no changes. Flutter analysis and all 34 tests passed; an Android debug APK built successfully. No Android device was connected for device-level verification.
 
 ## Known repository and security issues
 
@@ -84,4 +88,4 @@ Choose the deployment host and scheduler to configure production task execution,
 
 ## Latest feature commit
 
-`7cbbbec docs: document scheduled SMS jobs` — pushed to `origin/main`; GitHub Actions run passed.
+`a49bb36 test: cover guardian phone updates` — pushed to `origin/main`.
