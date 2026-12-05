@@ -8,10 +8,12 @@ class StudentManagementScreen extends ConsumerStatefulWidget {
   const StudentManagementScreen({super.key});
 
   @override
-  ConsumerState<StudentManagementScreen> createState() => _StudentManagementScreenState();
+  ConsumerState<StudentManagementScreen> createState() =>
+      _StudentManagementScreenState();
 }
 
-class _StudentManagementScreenState extends ConsumerState<StudentManagementScreen> {
+class _StudentManagementScreenState
+    extends ConsumerState<StudentManagementScreen> {
   String _search = '';
 
   @override
@@ -32,10 +34,13 @@ class _StudentManagementScreenState extends ConsumerState<StudentManagementScree
           : null,
       body: profile.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(child: Text('Profile unavailable: $error')),
+        error: (error, stackTrace) =>
+            Center(child: Text('Profile unavailable: $error')),
         data: (user) {
           if (user.role != 'hod') {
-            return const Center(child: Text('Student management is available to HOD users.'));
+            return const Center(
+              child: Text('Student management is available to HOD users.'),
+            );
           }
           return Column(
             children: [
@@ -48,12 +53,14 @@ class _StudentManagementScreenState extends ConsumerState<StudentManagementScree
                     prefixIcon: Icon(Icons.search),
                     border: OutlineInputBorder(),
                   ),
-                  onChanged: (value) => setState(() => _search = value.trim().toLowerCase()),
+                  onChanged: (value) =>
+                      setState(() => _search = value.trim().toLowerCase()),
                 ),
               ),
               Expanded(
                 child: students.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, stackTrace) => Center(
                     child: TextButton(
                       onPressed: () => ref.invalidate(managedStudentsProvider),
@@ -61,27 +68,51 @@ class _StudentManagementScreenState extends ConsumerState<StudentManagementScree
                     ),
                   ),
                   data: (items) {
-                    final filtered = items.where((student) =>
-                      '${student.fullName} ${student.studentId} ${student.rollNumber}'
-                          .toLowerCase().contains(_search),
-                    ).toList();
+                    final filtered = items
+                        .where(
+                          (student) =>
+                              '${student.fullName} ${student.studentId} ${student.rollNumber}'
+                                  .toLowerCase()
+                                  .contains(_search),
+                        )
+                        .toList();
                     if (filtered.isEmpty) {
-                      return const Center(child: Text('No students match this search.'));
+                      return const Center(
+                        child: Text('No students match this search.'),
+                      );
                     }
                     return RefreshIndicator(
-                      onRefresh: () async => ref.invalidate(managedStudentsProvider),
+                      onRefresh: () async =>
+                          ref.invalidate(managedStudentsProvider),
                       child: ListView.builder(
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
                           final student = filtered[index];
                           return ListTile(
                             key: Key('student-${student.id}'),
-                            leading: CircleAvatar(child: Text(student.rollNumber)),
+                            leading: CircleAvatar(
+                              child: Text(student.rollNumber),
+                            ),
                             title: Text(student.fullName),
-                            subtitle: Text('${student.studentId} · class ${student.classSectionId}'),
-                            trailing: Icon(
-                              student.isActive ? Icons.check_circle_outline : Icons.pause_circle_outline,
-                              color: student.isActive ? Colors.green : null,
+                            subtitle: Text(
+                              '${student.studentId} · class ${student.classSectionId}',
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  student.isActive
+                                      ? Icons.check_circle_outline
+                                      : Icons.pause_circle_outline,
+                                  color: student.isActive ? Colors.green : null,
+                                ),
+                                IconButton(
+                                  key: Key('student-details-${student.id}'),
+                                  tooltip: 'Student details',
+                                  icon: const Icon(Icons.info_outline),
+                                  onPressed: () => _showStudentDetails(student),
+                                ),
+                              ],
                             ),
                             onTap: () => _editStudent(student),
                           );
@@ -100,7 +131,104 @@ class _StudentManagementScreenState extends ConsumerState<StudentManagementScree
 
   Future<void> _createStudent() async => _showStudentForm();
 
-  Future<void> _editStudent(ManagedStudent student) async => _showStudentForm(student: student);
+  Future<void> _editStudent(ManagedStudent student) async =>
+      _showStudentForm(student: student);
+
+  Future<void> _showStudentDetails(ManagedStudent student) async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(student.fullName),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _detail('USN / register number', student.studentId),
+              _detail('Roll number', student.rollNumber),
+              _detail('Class', 'Class ${student.classSectionId}'),
+              _detail('Email', student.email),
+              _detail('Phone', student.phone),
+              _detail('Guardian', student.guardianName),
+              _detail('Guardian phone', student.guardianPhone),
+              _detail('Status', student.isActive ? 'Active' : 'Inactive'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (student.isActive)
+            TextButton(
+              key: const Key('student-deactivate'),
+              onPressed: () => Navigator.pop(context, 'deactivate'),
+              child: const Text('Deactivate'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'edit'),
+            child: const Text('Edit'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'edit') {
+      await _editStudent(student);
+    } else if (action == 'deactivate') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Deactivate student?'),
+          content: Text(
+            '${student.fullName} will no longer be available for new attendance records.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('confirm-student-deactivation'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Deactivate'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      try {
+        await ref
+            .read(studentRepositoryProvider)
+            .updateStudent(
+              ManagedStudent(
+                id: student.id,
+                studentId: student.studentId,
+                classSectionId: student.classSectionId,
+                rollNumber: student.rollNumber,
+                fullName: student.fullName,
+                email: student.email,
+                phone: student.phone,
+                guardianName: student.guardianName,
+                guardianPhone: student.guardianPhone,
+                isActive: false,
+              ),
+            );
+        ref.invalidate(managedStudentsProvider);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.toString())));
+        }
+      }
+    }
+  }
+
+  Widget _detail(String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text('$label: ${value.isEmpty ? '—' : value}'),
+  );
 
   Future<void> _showStudentForm({ManagedStudent? student}) async {
     late final List<ManagedClass> classes;
@@ -108,13 +236,16 @@ class _StudentManagementScreenState extends ConsumerState<StudentManagementScree
       classes = await ref.read(studentRepositoryProvider).getClasses();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
       return;
     }
     if (!mounted) return;
     if (classes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Create an active class before adding students.')),
+        const SnackBar(
+          content: Text('Create an active class before adding students.'),
+        ),
       );
       return;
     }
@@ -138,7 +269,11 @@ class _StudentManagementScreenState extends ConsumerState<StudentManagementScree
 }
 
 class _StudentFormDialog extends StatefulWidget {
-  const _StudentFormDialog({required this.classes, required this.onSave, this.student});
+  const _StudentFormDialog({
+    required this.classes,
+    required this.onSave,
+    this.student,
+  });
 
   final List<ManagedClass> classes;
   final ManagedStudent? student;
@@ -150,13 +285,21 @@ class _StudentFormDialog extends StatefulWidget {
 
 class _StudentFormDialogState extends State<_StudentFormDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final _studentId = TextEditingController(text: widget.student?.studentId);
-  late final _rollNumber = TextEditingController(text: widget.student?.rollNumber);
+  late final _studentId = TextEditingController(
+    text: widget.student?.studentId,
+  );
+  late final _rollNumber = TextEditingController(
+    text: widget.student?.rollNumber,
+  );
   late final _fullName = TextEditingController(text: widget.student?.fullName);
   late final _email = TextEditingController(text: widget.student?.email);
   late final _phone = TextEditingController(text: widget.student?.phone);
-  late final _guardianName = TextEditingController(text: widget.student?.guardianName);
-  late final _guardianPhone = TextEditingController(text: widget.student?.guardianPhone);
+  late final _guardianName = TextEditingController(
+    text: widget.student?.guardianName,
+  );
+  late final _guardianPhone = TextEditingController(
+    text: widget.student?.guardianPhone,
+  );
   int? _classId;
   bool _isActive = true;
   bool _saving = false;
@@ -194,16 +337,27 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
               _field(_studentId, 'Student ID'),
               DropdownButtonFormField<int>(
                 initialValue: _classId,
-                decoration: const InputDecoration(labelText: 'Class'),
-                items: [for (final item in widget.classes) DropdownMenuItem(value: item.id, child: Text(item.label))],
+                decoration: const InputDecoration(
+                  labelText: 'Class',
+                  helperText: 'Class selection assigns the department, year, semester, and section.',
+                ),
+                items: [
+                  for (final item in widget.classes)
+                    DropdownMenuItem(value: item.id, child: Text(item.label)),
+                ],
                 onChanged: (value) => setState(() => _classId = value),
               ),
               _field(_rollNumber, 'Roll number'),
               _field(_fullName, 'Full name'),
               _field(_email, 'Email', required: false),
-              _field(_phone, 'Phone', required: false),
+              _field(_phone, 'Phone', required: false, phone: true),
               _field(_guardianName, 'Guardian name', required: false),
-              _field(_guardianPhone, 'Guardian phone', required: false),
+              _field(
+                _guardianPhone,
+                'Guardian phone',
+                required: false,
+                phone: true,
+              ),
               if (widget.student != null)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -217,7 +371,10 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
       ),
     ),
     actions: [
-      TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
       FilledButton(
         onPressed: _saving ? null : _save,
         child: Text(_saving ? 'Saving…' : 'Save'),
@@ -225,10 +382,31 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
     ],
   );
 
-  Widget _field(TextEditingController controller, String label, {bool required = true}) => TextFormField(
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    bool required = true,
+    bool phone = false,
+  }) => TextFormField(
     controller: controller,
-    decoration: InputDecoration(labelText: label),
-    validator: required ? (value) => value == null || value.trim().isEmpty ? 'Required' : null : null,
+    keyboardType: phone ? TextInputType.phone : TextInputType.text,
+    decoration: InputDecoration(
+      labelText: label,
+      helperText: phone
+          ? 'Use international format, for example +919876543210.'
+          : null,
+    ),
+    validator: (value) {
+      final input = value?.trim() ?? '';
+      if (required && input.isEmpty) return 'Required';
+      if (phone &&
+          input.isNotEmpty &&
+          !RegExp(r'^\+[1-9]\d{7,14}$')
+              .hasMatch(input.replaceAll(RegExp(r'[\s().-]'), ''))) {
+        return 'Enter a valid international phone number';
+      }
+      return null;
+    },
   );
 
   Future<void> _save() async {
@@ -253,7 +431,8 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 }
