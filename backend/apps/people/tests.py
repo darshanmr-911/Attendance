@@ -241,6 +241,34 @@ class PeopleManagementApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_hod_delete_deactivates_student_and_preserves_enrollment_history(self):
+        class_section = self.create_class_section()
+        student = Student.objects.create(
+            student_id="STU-DELETE-1",
+            class_section=class_section,
+            roll_number="01",
+            full_name="Student to Deactivate",
+        )
+        subject = Subject.objects.create(
+            department=self.department,
+            semester=class_section.semester,
+            code="CSE-DEL1",
+            name="History Preservation",
+        )
+        enrollment = StudentSubjectEnrollment.objects.create(
+            student=student,
+            subject=subject,
+        )
+        self.client.force_authenticate(self.hod)
+
+        response = self.client.delete(f"/api/v1/people/students/{student.pk}/")
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        student.refresh_from_db()
+        enrollment.refresh_from_db()
+        self.assertFalse(student.is_active)
+        self.assertFalse(enrollment.is_active)
+
     def test_hod_can_enroll_student_in_subject_and_duplicate_is_rejected(self):
         class_section = self.create_class_section()
         student = Student.objects.create(
