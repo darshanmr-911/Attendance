@@ -19,6 +19,7 @@ from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
 from .models import SmsNotification
 from .providers import SmsProviderError, TwilioSmsProvider
 from .services import (
+    queue_attendance_notification,
     queue_absence_notification,
     queue_attendance_shortage_notifications,
     retry_due_sms_notifications,
@@ -197,6 +198,55 @@ class SmsNotificationServiceTests(TestCase):
         self.assertEqual(notification.last_error, "No guardian phone is recorded for this student.")
         self.assertEqual(notification.attempt_count, 0)
         get_provider.assert_not_called()
+
+    @override_settings(
+        SMS_ATTENDANCE_NOTIFICATIONS_ENABLED=True,
+        SMS_MAX_ATTEMPTS=3,
+    )
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_attendance_submission_notifies_each_guardian_once_with_status(
+        self, get_provider
+    ):
+        self.student.additional_guardian_phone = "+15551234567"
+        self.student.save(update_fields=("additional_guardian_phone",))
+        provider = Mock()
+        provider.send.side_effect = [
+            ("SM-PARENT-1", {"sid": "SM-PARENT-1"}),
+            ("SM-PARENT-2", {"sid": "SM-PARENT-2"}),
+        ]
+        get_provider.return_value = provider
+
+        with self.captureOnCommitCallbacks(execute=True):
+            notifications = queue_attendance_notification(
+                self.absence, submission_id=42
+            )
+            duplicate = queue_attendance_notification(
+                self.absence, submission_id=42
+            )
+
+        self.assertEqual(len(notifications), 2)
+        self.assertEqual(len(duplicate), 2)
+        self.assertEqual(
+            SmsNotification.objects.filter(
+                notification_type=SmsNotification.Type.ATTENDANCE
+            ).count(),
+            2,
+        )
+        self.assertEqual(
+            set(
+                SmsNotification.objects.filter(
+                    notification_type=SmsNotification.Type.ATTENDANCE
+                ).values_list("status", flat=True)
+            ),
+            {SmsNotification.Status.SENT},
+        )
+        self.assertEqual(provider.send.call_count, 2)
+        for call in provider.send.call_args_list:
+            body = call.args[1]
+            self.assertIn("Student One", body)
+            self.assertIn("Programming", body)
+            self.assertIn("ABSENT", body)
+            self.assertIn(self.absence.date.strftime("%d %b %Y"), body)
 
     @override_settings(
         SMS_ABSENCE_NOTIFICATIONS_ENABLED=True,
