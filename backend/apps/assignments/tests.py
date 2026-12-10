@@ -152,7 +152,7 @@ class TeachingAssignmentApiTests(APITestCase):
         self.assertEqual(other_response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(write_response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_teacher_roster_is_limited_to_assigned_classes_and_excludes_guardian_data(self):
+    def test_teacher_roster_is_limited_to_assigned_classes_and_includes_contacts(self):
         other_class = ClassSection.objects.create(
             department=self.department,
             academic_year=self.year,
@@ -186,7 +186,7 @@ class TeachingAssignmentApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["id"], own_student.pk)
-        self.assertNotIn("guardian_phone", response.data[0])
+        self.assertIn("guardian_phone", response.data[0])
 
     def test_teacher_without_assignments_sees_no_students(self):
         Student.objects.create(
