@@ -16,7 +16,7 @@ from drf_spectacular.utils import (
 )
 
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHODOrTeacher
+from apps.authentication.permissions import IsHODOrTeacher, is_local_single_teacher
 from apps.attendance.models import AttendanceRecord
 
 from .exporters import pdf_bytes, xlsx_bytes
@@ -91,7 +91,7 @@ class AttendanceReportView(APIView):
             "assignment__teacher__user",
         )
         user = request.user
-        if user.is_superuser:
+        if is_local_single_teacher(user) or user.is_superuser:
             pass
         elif user.role == User.Role.HOD:
             queryset = queryset.filter(
@@ -302,7 +302,7 @@ class AttendanceSummaryReportView(APIView):
             "assignment__teacher__user",
         )
         user = request.user
-        if user.is_superuser:
+        if is_local_single_teacher(user) or user.is_superuser:
             pass
         elif user.role == User.Role.HOD:
             queryset = queryset.filter(
