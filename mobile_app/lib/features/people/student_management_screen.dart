@@ -264,7 +264,16 @@ class _StudentManagementScreenState
         },
       ),
     );
-    if (saved == true) ref.invalidate(managedStudentsProvider);
+    if (saved == true) {
+      ref.invalidate(managedStudentsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(student == null ? 'Student saved.' : 'Student updated.'),
+          ),
+        );
+      }
+    }
   }
 }
 
@@ -334,27 +343,33 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _field(_studentId, 'Student ID'),
+              _field(_studentId, 'USN / Register number'),
               DropdownButtonFormField<int>(
                 initialValue: _classId,
                 decoration: const InputDecoration(
-                  labelText: 'Class',
-                  helperText: 'Class selection assigns the department, year, semester, and section.',
+                  labelText: 'Department · Year · Semester · Section',
+                  helperText: 'Choose the student’s department and class details.',
                 ),
                 items: [
                   for (final item in widget.classes)
-                    DropdownMenuItem(value: item.id, child: Text(item.label)),
+                    DropdownMenuItem(
+                      value: item.id,
+                      child: SizedBox(
+                        width: 340,
+                        child: Text(item.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
                 ],
                 onChanged: (value) => setState(() => _classId = value),
               ),
               _field(_rollNumber, 'Roll number'),
-              _field(_fullName, 'Full name'),
+              _field(_fullName, 'Student full name'),
               _field(_email, 'Email', required: false),
-              _field(_phone, 'Phone', required: false, phone: true),
-              _field(_guardianName, 'Guardian name', required: false),
+              _field(_phone, 'Student phone number', required: false, phone: true),
+              _field(_guardianName, 'Parent/Guardian name', required: false),
               _field(
                 _guardianPhone,
-                'Guardian phone',
+                'Parent/Guardian phone number',
                 required: false,
                 phone: true,
               ),
@@ -377,7 +392,7 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
       ),
       FilledButton(
         onPressed: _saving ? null : _save,
-        child: Text(_saving ? 'Saving…' : 'Save'),
+        child: Text(_saving ? 'Saving…' : 'Save Student'),
       ),
     ],
   );

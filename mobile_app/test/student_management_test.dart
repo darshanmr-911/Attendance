@@ -57,8 +57,18 @@ void main() {
       }
       if (options.path == '/academics/classes/') {
         return [
-          {'id': 7, 'name': 'BSc Computer Science', 'section': 'A'},
+          {'id': 7, 'department': 3, 'academic_year': 4, 'semester': 5,
+            'name': 'BSc Computer Science', 'section': 'A'},
         ];
+      }
+      if (options.path == '/academics/departments/') {
+        return [{'id': 3, 'code': 'CSE', 'name': 'Computer Science'}];
+      }
+      if (options.path == '/academics/academic-years/') {
+        return [{'id': 4, 'name': '2026-27'}];
+      }
+      if (options.path == '/academics/semesters/') {
+        return [{'id': 5, 'name': 'Semester 1'}];
       }
       throw StateError('Unexpected route: ${options.path}');
     });
@@ -93,7 +103,9 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(4), '+919876543210');
     await tester.enterText(find.byType(TextFormField).at(5), 'Parent Student');
     await tester.enterText(find.byType(TextFormField).at(6), '+919123456789');
-    await tester.tap(find.text('Save'));
+    expect(find.text('CSE · 2026-27 · Semester 1 · BSc Computer Science A'),
+        findsOneWidget);
+    await tester.tap(find.text('Save Student'));
     await tester.pumpAndSettle();
 
     expect(createdStudent?['student_id'], 'STU-1');
@@ -103,6 +115,7 @@ void main() {
     expect(createdStudent?['guardian_name'], 'Parent Student');
     expect(createdStudent?['guardian_phone'], '+919123456789');
     expect(find.text('Ada Student'), findsOneWidget);
+    expect(find.text('Student saved.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('student-search')), 'missing');
     await tester.pumpAndSettle();
     expect(find.text('No students match this search.'), findsOneWidget);
@@ -139,6 +152,11 @@ void main() {
           {'id': 7, 'name': 'BSc Computer Science', 'section': 'A'},
         ];
       }
+      if (options.path == '/academics/departments/' ||
+          options.path == '/academics/academic-years/' ||
+          options.path == '/academics/semesters/') {
+        return <Object>[];
+      }
       throw StateError('Unexpected route: ${options.path}');
     });
 
@@ -167,7 +185,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Save Student'));
     await tester.pumpAndSettle();
 
     expect(patchBody?['is_active'], isFalse);

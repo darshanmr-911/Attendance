@@ -69,9 +69,19 @@ class ManagedClass {
   final int id;
   final String label;
 
-  factory ManagedClass.fromJson(Map<String, dynamic> json) => ManagedClass(
+  factory ManagedClass.fromJson(
+    Map<String, dynamic> json, {
+    Map<String, dynamic>? department,
+    Map<String, dynamic>? year,
+    Map<String, dynamic>? semester,
+  }) => ManagedClass(
     id: _asInt(json['id']),
-    label: '${json['name'] ?? 'Class'} ${json['section'] ?? ''}'.trim(),
+    label: [
+      department?['code'] ?? 'Department ${json['department'] ?? ''}',
+      year?['name'] ?? 'Year ${json['academic_year'] ?? ''}',
+      semester?['name'] ?? 'Semester ${json['semester'] ?? ''}',
+      '${json['name'] ?? 'Class'} ${json['section'] ?? ''}'.trim(),
+    ].join(' · '),
   );
 }
 
@@ -91,8 +101,24 @@ class StudentRepository {
 
   Future<List<ManagedClass>> getClasses() async {
     try {
-      final response = await _dio.get<Object?>('/academics/classes/');
-      return [for (final item in _asList(response.data)) ManagedClass.fromJson(item)];
+      final responses = await Future.wait([
+        _dio.get<Object?>('/academics/classes/'),
+        _dio.get<Object?>('/academics/departments/'),
+        _dio.get<Object?>('/academics/academic-years/'),
+        _dio.get<Object?>('/academics/semesters/'),
+      ]);
+      final departments = _indexById(_asList(responses[1].data));
+      final years = _indexById(_asList(responses[2].data));
+      final semesters = _indexById(_asList(responses[3].data));
+      return [
+        for (final item in _asList(responses[0].data))
+          ManagedClass.fromJson(
+            item,
+            department: departments[_asInt(item['department'])],
+            year: years[_asInt(item['academic_year'])],
+            semester: semesters[_asInt(item['semester'])],
+          ),
+      ];
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
@@ -116,6 +142,10 @@ class StudentRepository {
 }
 
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
+
+Map<int, Map<String, dynamic>> _indexById(List<Map<String, dynamic>> items) => {
+  for (final item in items) _asInt(item['id']): item,
+};
 
 List<Map<String, dynamic>> _asList(Object? value) {
   if (value is! List) return const [];
