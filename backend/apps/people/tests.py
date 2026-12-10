@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -46,6 +47,48 @@ class PeopleManagementApiTests(APITestCase):
             name="BSc Computer Science",
             section="A",
         )
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_loopback_teacher_can_add_edit_and_remove_student_without_account(self):
+        class_section = self.create_class_section()
+        payload = {
+            "student_id": "CSE-LOCAL-01",
+            "class_section": class_section.pk,
+            "roll_number": "01",
+            "full_name": "Local Student",
+            "phone": "+919876543210",
+            "guardian_name": "Parent",
+            "guardian_phone": "+919876543211",
+        }
+        response = self.client.post(
+            "/api/v1/people/students/",
+            payload,
+            format="json",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        student_id = response.data["id"]
+
+        updated = self.client.patch(
+            f"/api/v1/people/students/{student_id}/",
+            {"guardian_phone": "+919876543212"},
+            format="json",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
+        )
+        deleted = self.client.delete(
+            f"/api/v1/people/students/{student_id}/",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
+        )
+
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertEqual(updated.data["guardian_phone"], "+919876543212")
+        self.assertEqual(deleted.status_code, status.HTTP_204_NO_CONTENT)
+        student = Student.objects.get(pk=student_id)
+        self.assertFalse(student.is_active)
+        self.assertEqual(student.guardian_phone, "+919876543212")
 
     def test_hod_can_create_teacher_account_and_profile(self):
         self.client.force_authenticate(self.hod)
@@ -144,6 +187,7 @@ class PeopleManagementApiTests(APITestCase):
                 "roll_number": "01",
                 "full_name": "Student One",
                 "email": "student@example.com",
+                "phone": "+919876543210",
                 "guardian_name": "Parent One",
                 "guardian_phone": "+91 9123456789",
             },
@@ -156,6 +200,75 @@ class PeopleManagementApiTests(APITestCase):
         list_response = self.client.get("/api/v1/people/students/")
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(list_response.data, [])
+
+    def test_assigned_teacher_can_register_and_edit_student_contacts(self):
+        class_section = self.create_class_section()
+        profile = TeacherProfile.objects.create(
+            user=self.teacher,
+            department=self.department,
+            employee_id="EMP-STUDENT-1",
+        )
+        subject = Subject.objects.create(
+            department=self.department,
+            semester=class_section.semester,
+            code="CSE201",
+            name="Programming",
+        )
+        TeachingAssignment.objects.create(
+            teacher=profile, class_section=class_section, subject=subject
+        )
+        self.client.force_authenticate(self.teacher)
+        payload = {
+            "student_id": "cse-2026-001",
+            "class_section": class_section.pk,
+            "roll_number": "01",
+            "full_name": "Registered Student",
+            "phone": "+91 98765 43210",
+            "guardian_name": "Parent One",
+            "guardian_phone": "+91 91234 56789",
+            "additional_guardian_phone": "+91 99876 54321",
+        }
+
+        created = self.client.post(
+            "/api/v1/people/students/", payload, format="json"
+        )
+        updated = self.client.patch(
+            f"/api/v1/people/students/{created.data.get('id', 0)}/",
+            {
+                "guardian_name": "Parent Updated",
+                "guardian_phone": "+91 90000 11111",
+            },
+            format="json",
+        )
+
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["student_id"], "CSE-2026-001")
+        self.assertEqual(created.data["phone"], "+919876543210")
+        self.assertEqual(created.data["guardian_phone"], "+919123456789")
+        self.assertEqual(
+            created.data["additional_guardian_phone"], "+919987654321"
+        )
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertEqual(updated.data["guardian_name"], "Parent Updated")
+        self.assertEqual(updated.data["guardian_phone"], "+919000011111")
+        self.assertTrue(
+            StudentSubjectEnrollment.objects.filter(
+                student_id=created.data["id"], subject=subject
+            ).exists()
+        )
+
+        duplicate = self.client.post(
+            "/api/v1/people/students/",
+            {**payload, "roll_number": "02"},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("student_id", duplicate.data)
+
+    def test_student_contacts_are_not_available_without_authentication(self):
+        response = self.client.get("/api/v1/people/students/")
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_student_registration_normalizes_usn_and_phone_and_rejects_duplicates(self):
         class_section = self.create_class_section()
