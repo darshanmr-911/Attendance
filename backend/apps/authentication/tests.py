@@ -1,6 +1,6 @@
 from types import SimpleNamespace
-
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -192,6 +192,61 @@ class AuthenticationApiTests(APITestCase):
             "/api/v1/auth/logout/",
             {"refresh": "not-a-token"},
             format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_teacher_can_use_student_api_without_an_account(self):
+        response = self.client.get(
+            "/api/v1/people/students/",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_teacher_profile_uses_a_synthetic_identity(self):
+        response = self.client.get(
+            "/api/v1/auth/profile/",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["role"], User.Role.TEACHER)
+        self.assertEqual(response.data["email"], "local-teacher@attendalert.local")
+        self.assertFalse(User.objects.filter(email=response.data["email"]).exists())
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_teacher_api_rejects_non_loopback_clients(self):
+        response = self.client.get(
+            "/api/v1/people/students/",
+            REMOTE_ADDR="192.0.2.10",
+            HTTP_HOST="127.0.0.1",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_teacher_api_rejects_forwarded_requests(self):
+        response = self.client.get(
+            "/api/v1/people/students/",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
+            HTTP_X_FORWARDED_FOR="192.0.2.10",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @override_settings(DEBUG=False, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_teacher_api_is_disabled_when_debug_is_off(self):
+        response = self.client.get(
+            "/api/v1/people/students/",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
         )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
