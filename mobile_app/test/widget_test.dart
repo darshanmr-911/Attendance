@@ -3,22 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:attend_alert/app.dart';
-import 'package:attend_alert/features/authentication/application/auth_controller.dart';
 import 'package:attend_alert/core/network/api_client.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-class _AuthenticatedAuthController extends AuthController {
-  @override
-  Future<bool> build() async => true;
-}
-
-class _AnonymousAuthController extends AuthController {
-  @override
-  Future<bool> build() async => false;
-}
 
 class _MockAdapter implements HttpClientAdapter {
   _MockAdapter(this.handler);
@@ -39,36 +28,7 @@ class _MockAdapter implements HttpClientAdapter {
 }
 
 void main() {
-  testWidgets('anonymous users see a public demo dashboard without API data', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authControllerProvider.overrideWith(_AnonymousAuthController.new),
-        ],
-        child: const AttendAlertApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('College attendance, at a glance'), findsOneWidget);
-    expect(find.text('Illustrative demo data'), findsOneWidget);
-    expect(find.text('1,240'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -900));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Student names, contact details'), findsOneWidget);
-    expect(find.text('Welcome back'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('public-dashboard-login')));
-    await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
-    await tester.tap(find.text('View public dashboard'));
-    await tester.pumpAndSettle();
-    expect(find.text('Illustrative demo data'), findsOneWidget);
-  });
-
-  testWidgets('application opens the dashboard and fetches public health', (
+  testWidgets('application opens the dashboard without an account', (
     tester,
   ) async {
     var requestCount = 0;
@@ -76,7 +36,6 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
           apiClientProvider.overrideWith((ref) {
             final dio = Dio(
               BaseOptions(baseUrl: 'http://127.0.0.1:8000/api/v1'),
@@ -106,13 +65,6 @@ void main() {
                   },
                   'shortage_count': 0,
                   'recent_activity': <Object>[],
-                };
-              } else if (options.path == '/auth/profile/') {
-                response = {
-                  'id': '00000000-0000-0000-0000-000000000001',
-                  'email': 'hod@example.com',
-                  'full_name': 'HOD',
-                  'role': 'hod',
                 };
               } else {
                 expect(
@@ -145,16 +97,21 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Welcome back'), findsNothing);
     expect(find.text('Log in'), findsNothing);
-    expect(find.byTooltip('Log out'), findsOneWidget);
-    expect(requestCount, 6);
+    expect(find.byTooltip('Log out'), findsNothing);
+    expect(requestCount, 5);
 
     expect(find.text('AttendAlert API: healthy'), findsOneWidget);
-    expect(find.text('College overview'), findsOneWidget);
-    expect(find.byKey(const Key('management-menu')), findsOneWidget);
+    expect(find.text('Attendance summary'), findsOneWidget);
+    expect(find.byKey(const Key('staff-tools-menu')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard-add-student')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard-view-students')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard-mark-attendance')), findsOneWidget);
     expect(
-      find.text(
-        'No active teaching assignments are available.',
-      ),
+      find.byKey(const Key('dashboard-attendance-history')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('No class-subject offerings are configured yet.'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('dashboard-students')));
@@ -164,10 +121,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('management-menu')));
+    await tester.tap(find.byKey(const Key('staff-tools-menu')));
     await tester.pumpAndSettle();
-    expect(find.text('Departments'), findsOneWidget);
-    await tester.tap(find.text('Students').last);
+    expect(find.text('Teachers'), findsNothing);
+    expect(find.text('Departments'), findsNothing);
+    await tester.tap(find.text('View students').last);
     await tester.pumpAndSettle();
     expect(find.text('Students'), findsOneWidget);
   });
@@ -176,7 +134,6 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
           apiClientProvider.overrideWith((ref) {
             final dio = Dio(
               BaseOptions(baseUrl: 'http://127.0.0.1:8000/api/v1'),
@@ -318,7 +275,6 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
           apiClientProvider.overrideWith((ref) => dio),
         ],
         child: const AttendAlertApp(),
@@ -326,7 +282,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('BSc Computer Science A · CS101'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -350));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('attendance-assignment')), findsOneWidget);
     expect(find.byKey(const Key('management-menu')), findsNothing);
     expect(find.byKey(const Key('staff-tools-menu')), findsOneWidget);
     await tester.tap(find.byKey(const Key('staff-tools-menu')));
@@ -335,11 +293,9 @@ void main() {
     expect(find.text('Attendance reports'), findsOneWidget);
     await tester.tapAt(const Offset(10, 100));
     await tester.pumpAndSettle();
-    expect(find.text('Your classes'), findsOneWidget);
     expect(find.text('Today: 100.00 attendance'), findsOneWidget);
     expect(find.text('Attendance trend · 12 months'), findsOneWidget);
     expect(find.text('Sep'), findsOneWidget);
-    expect(find.text('Shortages'), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -250));
     await tester.pumpAndSettle();
     expect(find.text('A Student'), findsOneWidget);
@@ -360,7 +316,10 @@ void main() {
 
     expect(records.single['status'], 'present');
     expect(find.text('Attendance saved.'), findsOneWidget);
-    expect(find.text('No students are below the attendance threshold.'), findsOneWidget);
+    expect(
+      find.text('No students are below the attendance threshold.'),
+      findsOneWidget,
+    );
 
     await tester.ensureVisible(statusField);
     await tester.tap(statusField);
