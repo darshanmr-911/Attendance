@@ -1,6 +1,8 @@
 from datetime import date
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -79,6 +81,29 @@ class AttendanceRecordApiTests(APITestCase):
         self.assertEqual(events[1].action, AttendanceAuditEvent.Action.UPDATED)
         self.assertEqual(events[1].old_values["status"], "present")
         self.assertEqual(events[1].new_values["status"], "late")
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_loopback_teacher_can_submit_attendance_without_an_account(self):
+        self.assignment.teacher = None
+        self.assignment.save(update_fields=["teacher"])
+        response = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "assignment": self.assignment.pk,
+                "date": "2026-09-15",
+                "records": [
+                    {"student": self.student.pk, "status": "present"},
+                ],
+            },
+            format="json",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        event = AttendanceAuditEvent.objects.get()
+        self.assertIsNone(event.actor_id)
+        self.assertEqual(event.new_values["status"], "present")
 
     def test_audit_history_is_scoped_to_teacher_actions_and_visible_to_hod(self):
         self.client.force_authenticate(self.teacher_user)
@@ -217,6 +242,44 @@ class AttendanceRecordApiTests(APITestCase):
         response = self.client.post(self.url, {**self.payload, "date": "2026-12-01"}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @override_settings(SMS_ATTENDANCE_NOTIFICATIONS_ENABLED=True)
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_batch_submission_sends_one_sms_per_guardian_without_duplicates(
+        self, get_provider
+    ):
+        from apps.notifications.models import SmsNotification
+
+        self.student.guardian_phone = "+919876543210"
+        self.student.additional_guardian_phone = "+919123456789"
+        self.student.save(update_fields=("guardian_phone", "additional_guardian_phone"))
+        provider = Mock()
+        provider.send.side_effect = [
+            ("SM-1", {"sid": "SM-1"}),
+            ("SM-2", {"sid": "SM-2"}),
+        ]
+        get_provider.return_value = provider
+        self.client.force_authenticate(self.teacher_user)
+        batch_url = "/api/v1/attendance/records/batch/"
+        payload = {
+            "assignment": self.assignment.pk,
+            "date": self.payload["date"],
+            "records": [{"student": self.student.pk, "status": "absent"}],
+        }
+
+        with self.captureOnCommitCallbacks(execute=True):
+            submitted = self.client.post(batch_url, payload, format="json")
+            duplicate = self.client.post(batch_url, payload, format="json")
+
+        self.assertEqual(submitted.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            SmsNotification.objects.filter(
+                notification_type=SmsNotification.Type.ATTENDANCE
+            ).count(),
+            2,
+        )
+        self.assertEqual(provider.send.call_count, 2)
 
     def test_hod_can_review_attendance_records(self):
         record = AttendanceRecord.objects.create(
