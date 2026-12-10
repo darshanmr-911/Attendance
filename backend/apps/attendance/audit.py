@@ -23,6 +23,8 @@ def attendance_snapshot(record):
 
 
 def record_attendance_event(*, record, actor, action, old_values=None):
+    if getattr(actor, "is_local_single_teacher", False):
+        actor = None
     return AttendanceAuditEvent.objects.create(
         attendance_record=record,
         assignment=record.assignment,
