@@ -8,7 +8,11 @@ from apps.people.models import TeacherProfile
 
 class TeachingAssignment(models.Model):
     teacher = models.ForeignKey(
-        TeacherProfile, on_delete=models.PROTECT, related_name="teaching_assignments"
+        TeacherProfile,
+        on_delete=models.PROTECT,
+        related_name="teaching_assignments",
+        null=True,
+        blank=True,
     )
     class_section = models.ForeignKey(
         ClassSection, on_delete=models.PROTECT, related_name="teaching_assignments"
@@ -32,9 +36,12 @@ class TeachingAssignment(models.Model):
 
     def clean(self):
         super().clean()
-        if not self.teacher_id or not self.class_section_id or not self.subject_id:
+        if not self.class_section_id or not self.subject_id:
             return
-        if self.teacher.department_id != self.class_section.department_id:
+        if (
+            self.teacher_id
+            and self.teacher.department_id != self.class_section.department_id
+        ):
             raise ValidationError({"teacher": "Teacher and class must belong to the same department."})
         if self.class_section.department_id != self.subject.department_id:
             raise ValidationError({"subject": "Subject and class must belong to the same department."})
@@ -42,4 +49,5 @@ class TeachingAssignment(models.Model):
             raise ValidationError({"subject": "Subject and class must belong to the same semester."})
 
     def __str__(self):
-        return f"{self.class_section} — {self.subject} — {self.teacher}"
+        teacher = self.teacher if self.teacher_id else "Unassigned"
+        return f"{self.class_section} — {self.subject} — {teacher}"
