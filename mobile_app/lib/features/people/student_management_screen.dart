@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../authentication/data/auth_repository.dart';
 import 'student_repository.dart';
 
 class StudentManagementScreen extends ConsumerStatefulWidget {
-  const StudentManagementScreen({super.key});
+  const StudentManagementScreen({super.key, this.startInCreateMode = false});
+
+  final bool startInCreateMode;
 
   @override
   ConsumerState<StudentManagementScreen> createState() =>
@@ -17,114 +18,102 @@ class _StudentManagementScreenState
   String _search = '';
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.startInCreateMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _createStudent());
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(authenticatedProfileProvider);
-    final students = profile.asData?.value.role == 'hod'
-        ? ref.watch(managedStudentsProvider)
-        : const AsyncValue<List<ManagedStudent>>.loading();
+    final students = ref.watch(managedStudentsProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Students')),
-      floatingActionButton: profile.asData?.value.role == 'hod'
-          ? FloatingActionButton.extended(
-              key: const Key('student-add'),
-              onPressed: _createStudent,
-              icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('Add student'),
-            )
-          : null,
-      body: profile.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) =>
-            Center(child: Text('Profile unavailable: $error')),
-        data: (user) {
-          if (user.role != 'hod') {
-            return const Center(
-              child: Text('Student management is available to HOD users.'),
-            );
-          }
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: TextField(
-                  key: const Key('student-search'),
-                  decoration: const InputDecoration(
-                    labelText: 'Search students',
-                    prefixIcon: Icon(Icons.search),
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (value) =>
-                      setState(() => _search = value.trim().toLowerCase()),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('student-add'),
+        onPressed: _createStudent,
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add student'),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              key: const Key('student-search'),
+              decoration: const InputDecoration(
+                labelText: 'Search students',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) =>
+                  setState(() => _search = value.trim().toLowerCase()),
+            ),
+          ),
+          Expanded(
+            child: students.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => Center(
+                child: TextButton(
+                  onPressed: () => ref.invalidate(managedStudentsProvider),
+                  child: Text('Could not load students. Retry: $error'),
                 ),
               ),
-              Expanded(
-                child: students.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, stackTrace) => Center(
-                    child: TextButton(
-                      onPressed: () => ref.invalidate(managedStudentsProvider),
-                      child: Text('Could not load students. Retry: $error'),
-                    ),
-                  ),
-                  data: (items) {
-                    final filtered = items
-                        .where(
-                          (student) =>
-                              '${student.fullName} ${student.studentId} ${student.rollNumber}'
-                                  .toLowerCase()
-                                  .contains(_search),
-                        )
-                        .toList();
-                    if (filtered.isEmpty) {
-                      return const Center(
-                        child: Text('No students match this search.'),
+              data: (items) {
+                final filtered = items
+                    .where(
+                      (student) =>
+                          '${student.fullName} ${student.studentId} ${student.rollNumber}'
+                              .toLowerCase()
+                              .contains(_search),
+                    )
+                    .toList();
+                if (filtered.isEmpty) {
+                  return const Center(
+                    child: Text('No students match this search.'),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () async =>
+                      ref.invalidate(managedStudentsProvider),
+                  child: ListView.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final student = filtered[index];
+                      return ListTile(
+                        key: Key('student-${student.id}'),
+                        leading: CircleAvatar(child: Text(student.rollNumber)),
+                        title: Text(student.fullName),
+                        subtitle: Text(
+                          '${student.studentId} · class ${student.classSectionId}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              student.isActive
+                                  ? Icons.check_circle_outline
+                                  : Icons.pause_circle_outline,
+                              color: student.isActive ? Colors.green : null,
+                            ),
+                            IconButton(
+                              key: Key('student-details-${student.id}'),
+                              tooltip: 'Student details',
+                              icon: const Icon(Icons.info_outline),
+                              onPressed: () => _showStudentDetails(student),
+                            ),
+                          ],
+                        ),
+                        onTap: () => _editStudent(student),
                       );
-                    }
-                    return RefreshIndicator(
-                      onRefresh: () async =>
-                          ref.invalidate(managedStudentsProvider),
-                      child: ListView.builder(
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) {
-                          final student = filtered[index];
-                          return ListTile(
-                            key: Key('student-${student.id}'),
-                            leading: CircleAvatar(
-                              child: Text(student.rollNumber),
-                            ),
-                            title: Text(student.fullName),
-                            subtitle: Text(
-                              '${student.studentId} · class ${student.classSectionId}',
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  student.isActive
-                                      ? Icons.check_circle_outline
-                                      : Icons.pause_circle_outline,
-                                  color: student.isActive ? Colors.green : null,
-                                ),
-                                IconButton(
-                                  key: Key('student-details-${student.id}'),
-                                  tooltip: 'Student details',
-                                  icon: const Icon(Icons.info_outline),
-                                  onPressed: () => _showStudentDetails(student),
-                                ),
-                              ],
-                            ),
-                            onTap: () => _editStudent(student),
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -151,6 +140,10 @@ class _StudentManagementScreenState
               _detail('Phone', student.phone),
               _detail('Guardian', student.guardianName),
               _detail('Guardian phone', student.guardianPhone),
+              _detail(
+                'Additional guardian phone',
+                student.additionalGuardianPhone,
+              ),
               _detail('Status', student.isActive ? 'Active' : 'Inactive'),
             ],
           ),
@@ -162,9 +155,9 @@ class _StudentManagementScreenState
           ),
           if (student.isActive)
             TextButton(
-              key: const Key('student-deactivate'),
-              onPressed: () => Navigator.pop(context, 'deactivate'),
-              child: const Text('Deactivate'),
+              key: const Key('student-delete'),
+              onPressed: () => Navigator.pop(context, 'delete'),
+              child: const Text('Delete'),
             ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'edit'),
@@ -176,13 +169,13 @@ class _StudentManagementScreenState
     if (!mounted) return;
     if (action == 'edit') {
       await _editStudent(student);
-    } else if (action == 'deactivate') {
+    } else if (action == 'delete') {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Deactivate student?'),
+          title: const Text('Delete student?'),
           content: Text(
-            '${student.fullName} will no longer be available for new attendance records.',
+            '${student.fullName} will be removed from active lists. Existing attendance history will be preserved.',
           ),
           actions: [
             TextButton(
@@ -190,32 +183,24 @@ class _StudentManagementScreenState
               child: const Text('Cancel'),
             ),
             FilledButton(
-              key: const Key('confirm-student-deactivation'),
+              key: const Key('confirm-student-delete'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Deactivate'),
+              child: const Text('Delete'),
             ),
           ],
         ),
       );
       if (confirmed != true || !mounted) return;
       try {
-        await ref
-            .read(studentRepositoryProvider)
-            .updateStudent(
-              ManagedStudent(
-                id: student.id,
-                studentId: student.studentId,
-                classSectionId: student.classSectionId,
-                rollNumber: student.rollNumber,
-                fullName: student.fullName,
-                email: student.email,
-                phone: student.phone,
-                guardianName: student.guardianName,
-                guardianPhone: student.guardianPhone,
-                isActive: false,
-              ),
-            );
+        await ref.read(studentRepositoryProvider).deleteStudent(student.id);
         ref.invalidate(managedStudentsProvider);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Student removed. Attendance history was preserved.'),
+            ),
+          );
+        }
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context)
@@ -269,7 +254,9 @@ class _StudentManagementScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(student == null ? 'Student saved.' : 'Student updated.'),
+            content: Text(
+              student == null ? 'Student saved.' : 'Student updated.',
+            ),
           ),
         );
       }
@@ -309,6 +296,9 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
   late final _guardianPhone = TextEditingController(
     text: widget.student?.guardianPhone,
   );
+  late final _additionalGuardianPhone = TextEditingController(
+    text: widget.student?.additionalGuardianPhone,
+  );
   int? _classId;
   bool _isActive = true;
   bool _saving = false;
@@ -329,6 +319,7 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
     _phone.dispose();
     _guardianName.dispose();
     _guardianPhone.dispose();
+    _additionalGuardianPhone.dispose();
     super.dispose();
   }
 
@@ -348,7 +339,8 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
                 initialValue: _classId,
                 decoration: const InputDecoration(
                   labelText: 'Department · Year · Semester · Section',
-                  helperText: 'Choose the student’s department and class details.',
+                  helperText:
+                      'Choose the student’s department and class details.',
                 ),
                 items: [
                   for (final item in widget.classes)
@@ -356,7 +348,11 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
                       value: item.id,
                       child: SizedBox(
                         width: 340,
-                        child: Text(item.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          item.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                 ],
@@ -365,11 +361,12 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
               _field(_rollNumber, 'Roll number'),
               _field(_fullName, 'Student full name'),
               _field(_email, 'Email', required: false),
-              _field(_phone, 'Student phone number', required: false, phone: true),
-              _field(_guardianName, 'Parent/Guardian name', required: false),
+              _field(_phone, 'Student phone number', phone: true),
+              _field(_guardianName, 'Parent name'),
+              _field(_guardianPhone, 'Parent phone number', phone: true),
               _field(
-                _guardianPhone,
-                'Parent/Guardian phone number',
+                _additionalGuardianPhone,
+                'Additional guardian phone number',
                 required: false,
                 phone: true,
               ),
@@ -438,6 +435,7 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
       phone: _phone.text.trim(),
       guardianName: _guardianName.text.trim(),
       guardianPhone: _guardianPhone.text.trim(),
+      additionalGuardianPhone: _additionalGuardianPhone.text.trim(),
       isActive: _isActive,
     );
     try {
