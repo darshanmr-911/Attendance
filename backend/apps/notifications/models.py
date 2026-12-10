@@ -7,6 +7,7 @@ from apps.people.models import Student
 
 class SmsNotification(models.Model):
     class Type(models.TextChoices):
+        ATTENDANCE = "attendance", "Attendance"
         ABSENCE = "absence", "Absence"
         SHORTAGE = "shortage", "Attendance shortage"
 
