@@ -42,14 +42,14 @@ class TeachingAssignmentSerializer(serializers.ModelSerializer):
             elif class_section.semester_id != subject.semester_id:
                 errors["subject"] = "Subject and class must belong to the same semester."
 
-        if teacher and class_section and subject and is_active:
+        if class_section and subject and is_active:
             duplicate = TeachingAssignment.objects.filter(
                 class_section=class_section, subject=subject, is_active=True
             )
             if self.instance:
                 duplicate = duplicate.exclude(pk=self.instance.pk)
             if duplicate.exists():
-                errors["subject"] = "This class and subject already have a teacher assignment."
+                errors["subject"] = "This class and subject already have an active offering."
 
         if errors:
             raise serializers.ValidationError(errors)
