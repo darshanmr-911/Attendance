@@ -27,7 +27,7 @@ class AttendanceBatchSerializer(serializers.Serializer):
             errors["assignment"] = "Attendance can only be recorded for an active assignment."
         if not assignment.class_section.is_active:
             errors["assignment"] = "Attendance can only be recorded for an active class."
-        if not assignment.teacher.is_active:
+        if assignment.teacher_id and not assignment.teacher.is_active:
             errors["assignment"] = "Attendance can only be recorded for an active teacher."
         semester = assignment.class_section.semester
         if not semester.start_date <= attendance_date <= semester.end_date:
