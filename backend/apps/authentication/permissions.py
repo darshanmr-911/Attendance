@@ -3,6 +3,10 @@ from rest_framework.permissions import BasePermission
 from .models import User
 
 
+def is_local_single_teacher(user):
+    return bool(getattr(user, "is_local_single_teacher", False))
+
+
 class IsSuperUser(BasePermission):
     """Allow only authenticated Django superusers."""
 
@@ -42,6 +46,7 @@ class IsHODOrTeacher(BasePermission):
             and user.is_authenticated
             and (
                 user.is_superuser
+                or is_local_single_teacher(user)
                 or user.role == User.Role.TEACHER
                 or (user.role == User.Role.HOD and user.department_id is not None)
             )
