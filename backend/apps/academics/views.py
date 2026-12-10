@@ -2,7 +2,12 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHOD, IsHODOrTeacher, IsSuperUser
+from apps.authentication.permissions import (
+    IsHOD,
+    IsHODOrTeacher,
+    IsSuperUser,
+    is_local_single_teacher,
+)
 
 from .models import AcademicYear, ClassSection, Department, Semester, Subject
 from .serializers import (
@@ -38,6 +43,8 @@ class DepartmentViewSet(HODManagedViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        if is_local_single_teacher(user):
+            return self.queryset
         if user.is_superuser:
             return self.queryset
         if user.role == User.Role.HOD:
@@ -73,6 +80,8 @@ class ClassSectionViewSet(HODManagedViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        if is_local_single_teacher(user):
+            return self.queryset
         if user.is_superuser:
             return self.queryset
         if user.role == User.Role.HOD:
@@ -93,6 +102,8 @@ class SubjectViewSet(HODManagedViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        if is_local_single_teacher(user):
+            return self.queryset
         if user.is_superuser:
             return self.queryset
         if user.role == User.Role.HOD:
