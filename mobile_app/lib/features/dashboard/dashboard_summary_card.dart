@@ -26,7 +26,7 @@ class DashboardSummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              data.isHod ? 'College overview' : 'Your classes',
+              'Attendance summary',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
@@ -37,18 +37,19 @@ class DashboardSummaryCard extends StatelessWidget {
                 _Metric(
                   label: 'Students',
                   value: data.students,
-                  onTap: data.isHod ? () => context.push('/students') : null,
+                  onTap: () => context.push('/students'),
                 ),
-                _Metric(label: 'Teachers', value: data.teachers),
                 _Metric(label: 'Classes', value: data.classes),
-                _Metric(label: 'Subjects', value: data.subjects),
-                _Metric(label: 'Shortages', value: data.shortageCount),
               ],
             ),
             const Divider(height: 24),
-            Text('Today: ${data.attendancePercentage ?? 'No records'} attendance'),
+            Text(
+              'Today: ${data.attendancePercentage ?? 'No records'} attendance',
+            ),
             const SizedBox(height: 4),
-            Text('Present ${data.present} · Late ${data.late} · Absent ${data.absent}'),
+            Text(
+              'Present ${data.present} · Late ${data.late} · Absent ${data.absent}',
+            ),
             if (data.monthlyActivity.isNotEmpty) ...[
               const Divider(height: 24),
               Text(
@@ -138,8 +139,18 @@ class _MonthlyTrend extends StatelessWidget {
 
   String _monthLabel(DateTime month, {bool year = false}) {
     const names = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return year
         ? '${names[month.month - 1]} ${month.year}'
