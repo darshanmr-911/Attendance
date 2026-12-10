@@ -5,9 +5,9 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHODOrTeacher
+from apps.authentication.permissions import IsHODOrTeacher, is_local_single_teacher
 from apps.assignments.models import TeachingAssignment
-from apps.notifications.services import queue_absence_notification
+from apps.notifications.services import queue_attendance_notification
 
 from .audit import attendance_snapshot
 from .bulk_serializers import AttendanceBatchSerializer
@@ -24,7 +24,7 @@ class AttendanceBatchView(APIView):
     )
     def post(self, request, *args, **kwargs):
         user = request.user
-        if not user.is_superuser:
+        if not is_local_single_teacher(user) and not user.is_superuser:
             assignment_id = request.data.get("assignment")
             try:
                 assignment = TeachingAssignment.objects.select_related("teacher__user").get(
@@ -37,7 +37,9 @@ class AttendanceBatchView(APIView):
             ):
                 raise PermissionDenied("HODs can mark attendance only in their department.")
             if assignment and user.role == User.Role.TEACHER and (
-                assignment.teacher.user_id != user.pk or not assignment.teacher.is_active
+                not assignment.teacher_id
+                or assignment.teacher.user_id != user.pk
+                or not assignment.teacher.is_active
             ):
                 raise PermissionDenied(
                     "Teachers can only mark attendance for their own active assignments."
@@ -48,8 +50,12 @@ class AttendanceBatchView(APIView):
         assignment = serializer.validated_data["assignment"]
         if user.role == User.Role.HOD and assignment.class_section.department_id != user.department_id:
             raise PermissionDenied("HODs can mark attendance only in their department.")
-        if user.role == User.Role.TEACHER:
-            if assignment.teacher.user_id != user.pk or not assignment.teacher.is_active:
+        if not is_local_single_teacher(user) and user.role == User.Role.TEACHER:
+            if (
+                not assignment.teacher_id
+                or assignment.teacher.user_id != user.pk
+                or not assignment.teacher.is_active
+            ):
                 raise PermissionDenied("Teachers can only mark attendance for their own active assignments.")
 
         batch = serializer.validated_data
@@ -66,20 +72,20 @@ class AttendanceBatchView(APIView):
                     for item in batch["records"]
                 ]
             )
-            AttendanceAuditEvent.objects.bulk_create(
+            audit_events = AttendanceAuditEvent.objects.bulk_create(
                 [
                     AttendanceAuditEvent(
                         attendance_record=record,
                         assignment=assignment,
-                        actor=user,
+                        actor=None if is_local_single_teacher(user) else user,
                         action=AttendanceAuditEvent.Action.CREATED,
                         new_values=attendance_snapshot(record),
                     )
                     for record in records
                 ]
             )
-            for record in records:
-                queue_absence_notification(record)
+            for record, audit_event in zip(records, audit_events):
+                queue_attendance_notification(record, submission_id=audit_event.pk)
         return Response(
             AttendanceRecordSerializer(records, many=True).data,
             status=201,
