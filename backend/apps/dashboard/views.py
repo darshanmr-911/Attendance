@@ -14,7 +14,7 @@ from apps.academics.models import ClassSection, Department, Subject
 from apps.assignments.models import TeachingAssignment
 from apps.attendance.models import AttendanceRecord
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHODOrTeacher
+from apps.authentication.permissions import IsHODOrTeacher, is_local_single_teacher
 from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
 
 
@@ -84,18 +84,23 @@ class DashboardSummaryView(APIView):
     )
     def get(self, request, *args, **kwargs):
         user = request.user
-        is_hod = user.is_superuser or user.role == User.Role.HOD
+        is_hod = user.role == User.Role.HOD
         assignments = TeachingAssignment.objects.filter(
-            is_active=True, teacher__is_active=True, class_section__is_active=True
+            is_active=True, class_section__is_active=True
         )
-        if user.is_superuser:
+        if is_local_single_teacher(user):
             pass
+        elif user.is_superuser:
+            assignments = assignments.filter(teacher__is_active=True)
         elif user.role == User.Role.HOD:
+            assignments = assignments.filter(teacher__is_active=True)
             assignments = assignments.filter(class_section__department_id=user.department_id)
         else:
-            assignments = assignments.filter(teacher__user=user)
+            assignments = assignments.filter(
+                teacher__user=user, teacher__is_active=True
+            )
 
-        if user.is_superuser:
+        if is_local_single_teacher(user) or user.is_superuser:
             student_count = Student.objects.filter(is_active=True).count()
             teacher_count = TeacherProfile.objects.filter(is_active=True).count()
             class_count = ClassSection.objects.filter(is_active=True).count()
