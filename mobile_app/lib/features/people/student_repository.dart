@@ -8,9 +8,10 @@ final studentRepositoryProvider = Provider<StudentRepository>((ref) {
   return StudentRepository(ref.watch(apiClientProvider));
 });
 
-final managedStudentsProvider = FutureProvider.autoDispose<List<ManagedStudent>>((ref) {
-  return ref.watch(studentRepositoryProvider).getStudents();
-});
+final managedStudentsProvider =
+    FutureProvider.autoDispose<List<ManagedStudent>>((ref) {
+      return ref.watch(studentRepositoryProvider).getStudents();
+    });
 
 class ManagedStudent {
   const ManagedStudent({
@@ -24,6 +25,7 @@ class ManagedStudent {
     required this.guardianName,
     required this.guardianPhone,
     required this.isActive,
+    this.additionalGuardianPhone = '',
   });
 
   final int id;
@@ -35,6 +37,7 @@ class ManagedStudent {
   final String phone;
   final String guardianName;
   final String guardianPhone;
+  final String additionalGuardianPhone;
   final bool isActive;
 
   factory ManagedStudent.fromJson(Map<String, dynamic> json) => ManagedStudent(
@@ -47,6 +50,7 @@ class ManagedStudent {
     phone: json['phone'] as String? ?? '',
     guardianName: json['guardian_name'] as String? ?? '',
     guardianPhone: json['guardian_phone'] as String? ?? '',
+    additionalGuardianPhone: json['additional_guardian_phone'] as String? ?? '',
     isActive: json['is_active'] as bool? ?? true,
   );
 
@@ -58,7 +62,8 @@ class ManagedStudent {
     'email': email,
     'phone': phone,
     'guardian_name': guardianName,
-    'guardian_phone': guardianPhone,
+    'guardian_phone': _normalizePhone(guardianPhone),
+    'additional_guardian_phone': _normalizePhone(additionalGuardianPhone),
     'is_active': isActive,
   };
 }
@@ -93,7 +98,10 @@ class StudentRepository {
   Future<List<ManagedStudent>> getStudents() async {
     try {
       final response = await _dio.get<Object?>('/people/students/');
-      return [for (final item in _asList(response.data)) ManagedStudent.fromJson(item)];
+      return [
+        for (final item in _asList(response.data))
+          ManagedStudent.fromJson(item),
+      ];
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
@@ -134,7 +142,18 @@ class StudentRepository {
 
   Future<void> updateStudent(ManagedStudent student) async {
     try {
-      await _dio.patch<void>('/people/students/${student.id}/', data: student.toJson());
+      await _dio.patch<void>(
+        '/people/students/${student.id}/',
+        data: student.toJson(),
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> deleteStudent(int id) async {
+    try {
+      await _dio.delete<void>('/people/students/$id/');
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
@@ -149,5 +168,11 @@ Map<int, Map<String, dynamic>> _indexById(List<Map<String, dynamic>> items) => {
 
 List<Map<String, dynamic>> _asList(Object? value) {
   if (value is! List) return const [];
-  return [for (final item in value) if (item is Map<String, dynamic>) item];
+  return [
+    for (final item in value)
+      if (item is Map<String, dynamic>) item,
+  ];
 }
+
+String _normalizePhone(String value) =>
+    value.trim().replaceAll(RegExp(r'[\s().-]'), '');
