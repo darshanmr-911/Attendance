@@ -10,14 +10,18 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHOD, IsHODOrTeacher
+from apps.authentication.permissions import (
+    IsHOD,
+    IsHODOrTeacher,
+    is_local_single_teacher,
+)
+from apps.assignments.models import TeachingAssignment
 
 from .models import Student, StudentSubjectEnrollment, TeacherProfile
 from .serializers import (
     StudentSerializer,
     StudentSubjectEnrollmentSerializer,
     TeacherProfileSerializer,
-    TeacherStudentRosterSerializer,
 )
 
 
@@ -29,6 +33,8 @@ class TeacherProfileViewSet(ModelViewSet):
             return TeacherProfile.objects.none()
         user = self.request.user
         queryset = TeacherProfile.objects.select_related("user", "department")
+        if is_local_single_teacher(user):
+            return queryset.none()
         if user.is_superuser:
             return queryset.all()
         if user.role == User.Role.HOD:
@@ -59,17 +65,15 @@ class StudentViewSet(ModelViewSet):
     filterset_fields = ("class_section", "class_section__department", "is_active")
 
     def get_permissions(self):
-        if self.action in {"create", "update", "partial_update", "destroy"}:
-            permission_class = IsHOD
-        else:
-            permission_class = IsHODOrTeacher
-        return [permission_class()]
+        return [IsHODOrTeacher()]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return self.queryset.none()
         user = self.request.user
-        if user.is_superuser:
+        if is_local_single_teacher(user):
+            queryset = self.queryset
+        elif user.is_superuser:
             queryset = self.queryset
         elif user.role == User.Role.HOD:
             queryset = self.queryset.filter(
@@ -91,7 +95,11 @@ class StudentViewSet(ModelViewSet):
                 subject_enrollments__subject_id=subject_id,
                 subject_enrollments__is_active=True,
             )
-            if not user.is_superuser and user.role == User.Role.TEACHER:
+            if (
+                not user.is_superuser
+                and not is_local_single_teacher(user)
+                and user.role == User.Role.TEACHER
+            ):
                 queryset = queryset.filter(
                     class_section__teaching_assignments__teacher__user=user,
                     class_section__teaching_assignments__subject_id=subject_id,
@@ -101,18 +109,56 @@ class StudentViewSet(ModelViewSet):
         return queryset
 
     @transaction.atomic
+    def perform_create(self, serializer):
+        student = serializer.save()
+        self._enroll_teacher_subjects(student)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        student = serializer.save()
+        self._enroll_teacher_subjects(student)
+
+    def _enroll_teacher_subjects(self, student):
+        user = self.request.user
+        if is_local_single_teacher(user):
+            subject_ids = TeachingAssignment.objects.filter(
+                class_section=student.class_section,
+                is_active=True,
+                subject__is_active=True,
+            ).values_list("subject_id", flat=True)
+            StudentSubjectEnrollment.objects.bulk_create(
+                [
+                    StudentSubjectEnrollment(student=student, subject_id=subject_id)
+                    for subject_id in subject_ids
+                ],
+                ignore_conflicts=True,
+            )
+            return
+        if user.role != User.Role.TEACHER:
+            return
+        subject_ids = TeachingAssignment.objects.filter(
+            teacher__user=user,
+            teacher__is_active=True,
+            class_section=student.class_section,
+            is_active=True,
+            subject__is_active=True,
+        ).values_list("subject_id", flat=True)
+        StudentSubjectEnrollment.objects.bulk_create(
+            [
+                StudentSubjectEnrollment(student=student, subject_id=subject_id)
+                for subject_id in subject_ids
+            ],
+            ignore_conflicts=True,
+        )
+
+    @transaction.atomic
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save(update_fields=("is_active", "updated_at"))
         instance.subject_enrollments.filter(is_active=True).update(is_active=False)
 
     def get_serializer_class(self):
-        if getattr(self, "swagger_fake_view", False):
-            return StudentSerializer
-        user = self.request.user
-        if user.is_superuser or user.role == User.Role.HOD:
-            return StudentSerializer
-        return TeacherStudentRosterSerializer
+        return StudentSerializer
 
 
 class StudentSubjectEnrollmentViewSet(ModelViewSet):
@@ -124,6 +170,8 @@ class StudentSubjectEnrollmentViewSet(ModelViewSet):
             return StudentSubjectEnrollment.objects.none()
         user = self.request.user
         queryset = StudentSubjectEnrollment.objects.select_related("student__class_section", "subject")
+        if is_local_single_teacher(user):
+            return queryset
         if user.is_superuser:
             return queryset
         if user.role == User.Role.HOD:
