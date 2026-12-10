@@ -13,9 +13,9 @@ from drf_spectacular.utils import (
 )
 
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHODOrTeacher
+from apps.authentication.permissions import IsHODOrTeacher, is_local_single_teacher
 from apps.assignments.models import TeachingAssignment
-from apps.notifications.services import queue_absence_notification
+from apps.notifications.services import queue_attendance_notification
 from .audit import attendance_snapshot, record_attendance_event
 from .models import AttendanceAuditEvent, AttendanceRecord
 from .serializers import AttendanceRecordSerializer
@@ -28,6 +28,8 @@ class AttendanceRecordViewSet(ModelViewSet):
 
     def _check_assignment_access(self, assignment_id):
         user = self.request.user
+        if is_local_single_teacher(user):
+            return
         if user.is_superuser:
             return
         try:
@@ -40,7 +42,11 @@ class AttendanceRecordViewSet(ModelViewSet):
             if assignment.class_section.department_id != user.department_id:
                 raise PermissionDenied("HODs can manage attendance only in their department.")
             return
-        if assignment.teacher.user_id != user.pk or not assignment.teacher.is_active:
+        if (
+            not assignment.teacher_id
+            or assignment.teacher.user_id != user.pk
+            or not assignment.teacher.is_active
+        ):
             raise PermissionDenied(
                 "Teachers can only manage attendance for their own active assignments."
             )
@@ -62,7 +68,7 @@ class AttendanceRecordViewSet(ModelViewSet):
         queryset = AttendanceRecord.objects.select_related(
             "assignment__teacher__user", "assignment__class_section", "assignment__subject", "student"
         )
-        if user.is_superuser:
+        if is_local_single_teacher(user) or user.is_superuser:
             return queryset
         if user.role == User.Role.HOD:
             return queryset.filter(
@@ -79,48 +85,62 @@ class AttendanceRecordViewSet(ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         assignment = serializer.validated_data["assignment"]
-        if not (user.is_superuser or user.role == User.Role.HOD):
-            if assignment.teacher.user_id != user.pk:
+        if (
+            not is_local_single_teacher(user)
+            and not (user.is_superuser or user.role == User.Role.HOD)
+        ):
+            if not assignment.teacher_id or assignment.teacher.user_id != user.pk:
                 raise PermissionDenied("Teachers can only mark attendance for their own assignments.")
             if not assignment.teacher.is_active:
                 raise PermissionDenied("Inactive teachers cannot mark attendance.")
         with transaction.atomic():
             record = serializer.save()
-            record_attendance_event(
+            event = record_attendance_event(
                 record=record,
                 actor=user,
                 action=AttendanceAuditEvent.Action.CREATED,
             )
-            queue_absence_notification(record)
+            queue_attendance_notification(record, submission_id=event.pk)
 
     def perform_update(self, serializer):
         user = self.request.user
         assignment = serializer.validated_data.get("assignment", serializer.instance.assignment)
-        if not (user.is_superuser or user.role == User.Role.HOD) and assignment.teacher.user_id != user.pk:
+        if (
+            not is_local_single_teacher(user)
+            and not (user.is_superuser or user.role == User.Role.HOD)
+            and (
+                not assignment.teacher_id
+                or assignment.teacher.user_id != user.pk
+            )
+        ):
             raise PermissionDenied("Teachers can only edit attendance for their own assignments.")
         with transaction.atomic():
             record = serializer.instance
             old_values = attendance_snapshot(record)
             record = serializer.save()
-            record_attendance_event(
+            event = record_attendance_event(
                 record=record,
                 actor=user,
                 action=AttendanceAuditEvent.Action.UPDATED,
                 old_values=old_values,
             )
-            if record.status == AttendanceRecord.Status.ABSENT and (
-                old_values["status"] != AttendanceRecord.Status.ABSENT
+            if (
+                old_values["status"] != record.status
                 or old_values["student"] != record.student_id
                 or old_values["assignment"] != record.assignment_id
                 or old_values["date"] != record.date.isoformat()
             ):
-                queue_absence_notification(record)
+                queue_attendance_notification(record, submission_id=event.pk)
 
     def perform_destroy(self, instance):
         with transaction.atomic():
             record_attendance_event(
                 record=instance,
-                actor=self.request.user,
+                actor=(
+                    None
+                    if is_local_single_teacher(self.request.user)
+                    else self.request.user
+                ),
                 action=AttendanceAuditEvent.Action.DELETED,
                 old_values=attendance_snapshot(instance),
             )
@@ -161,7 +181,7 @@ class AttendanceAuditView(APIView):
         events = AttendanceAuditEvent.objects.select_related(
             "actor", "assignment__teacher__user", "assignment__class_section", "assignment__subject"
         )
-        if request.user.is_superuser:
+        if is_local_single_teacher(request.user) or request.user.is_superuser:
             pass
         elif request.user.role == User.Role.HOD:
             events = events.filter(
