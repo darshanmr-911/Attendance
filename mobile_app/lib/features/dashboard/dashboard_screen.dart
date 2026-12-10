@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/theme_mode_controller.dart';
 import '../attendance/data/attendance_repository.dart';
-import '../authentication/application/auth_controller.dart';
-import '../authentication/data/auth_repository.dart';
 import 'dashboard_controller.dart';
 import 'dashboard_summary_card.dart';
 
@@ -17,6 +15,7 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  final _attendanceSectionKey = GlobalKey();
   int? _assignmentId;
   DateTime _selectedDate = DateTime.now();
   final Map<int, String> _editedStatuses = {};
@@ -27,15 +26,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final assignments = ref.watch(teachingAssignmentsProvider);
     final health = ref.watch(backendHealthProvider);
     final summary = ref.watch(dashboardSummaryProvider);
-    final profile = ref.watch(authenticatedProfileProvider);
-    final isHod = profile.asData?.value.role == 'hod';
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
           const ThemeModeAction(),
           PopupMenuButton<String>(
-            key: Key(isHod ? 'management-menu' : 'staff-tools-menu'),
+            key: const Key('staff-tools-menu'),
             tooltip: 'More',
             onSelected: (path) => context.push(path),
             itemBuilder: (context) {
@@ -43,6 +40,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 const PopupMenuItem(
                   value: '/attendance-audit',
                   child: Text('Attendance history'),
+                ),
+                const PopupMenuItem(
+                  value: '/students',
+                  child: Text('View students'),
                 ),
                 const PopupMenuItem(
                   value: '/sms-history',
@@ -53,45 +54,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   child: Text('Attendance reports'),
                 ),
               ];
-              if (isHod) {
-                entries
-                  ..add(const PopupMenuDivider())
-                  ..addAll(const [
-                    PopupMenuItem(value: '/students', child: Text('Students')),
-                    PopupMenuItem(value: '/teachers', child: Text('Teachers')),
-                    PopupMenuItem(value: '/departments', child: Text('Departments')),
-                    PopupMenuItem(
-                      value: '/classes',
-                      child: Text('Classes and sections'),
-                    ),
-                    PopupMenuItem(
-                      value: '/academic-calendar',
-                      child: Text('Academic calendar'),
-                    ),
-                    PopupMenuItem(value: '/subjects', child: Text('Subjects')),
-                    PopupMenuItem(
-                      value: '/assignments',
-                      child: Text('Teaching assignments'),
-                    ),
-                  ]);
-              }
               return entries;
             },
             icon: const Icon(Icons.more_vert),
-          ),
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: () async {
-              try {
-                await ref.read(authControllerProvider.notifier).logout();
-              } catch (error) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(content: Text(error.toString())));
-              }
-            },
-            icon: const Icon(Icons.logout),
           ),
         ],
       ),
@@ -124,12 +89,56 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               const SizedBox(height: 16),
               DashboardSummaryCard(summary: summary),
               const SizedBox(height: 20),
-              Text('Mark attendance', style: Theme.of(context).textTheme.headlineSmall),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  FilledButton.icon(
+                    key: const Key('dashboard-add-student'),
+                    onPressed: () => context.push('/students/add'),
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('Add student'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('dashboard-view-students'),
+                    onPressed: () => context.push('/students'),
+                    icon: const Icon(Icons.groups_outlined),
+                    label: const Text('View students'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('dashboard-mark-attendance'),
+                    onPressed: () {
+                      final target = _attendanceSectionKey.currentContext;
+                      if (target == null) return;
+                      Scrollable.ensureVisible(
+                        target,
+                        duration: const Duration(milliseconds: 250),
+                      );
+                    },
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: const Text('Mark attendance'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('dashboard-attendance-history'),
+                    onPressed: () => context.push('/attendance-audit'),
+                    icon: const Icon(Icons.history),
+                    label: const Text('Attendance history'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Mark attendance',
+                key: _attendanceSectionKey,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 key: const Key('attendance-assignment'),
                 initialValue: selectedId,
-                decoration: const InputDecoration(labelText: 'Class and subject'),
+                decoration: const InputDecoration(
+                  labelText: 'Class and subject',
+                ),
                 items: [
                   for (final item in items)
                     DropdownMenuItem(value: item.id, child: Text(item.label)),
@@ -160,21 +169,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
                 error: (error, stackTrace) => _LoadError(
                   message: error.toString(),
-                  onRetry: () => ref.invalidate(attendanceRosterProvider(query)),
+                  onRetry: () =>
+                      ref.invalidate(attendanceRosterProvider(query)),
                 ),
-                data: (students) => _buildRoster(context, assignment, query, students),
+                data: (students) =>
+                    _buildRoster(context, assignment, query, students),
               ),
               const SizedBox(height: 28),
-              Text('Shortage review', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                'Shortage review',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               shortages.when(
                 loading: () => const LinearProgressIndicator(),
                 error: (error, stackTrace) => _LoadError(
                   message: error.toString(),
-                  onRetry: () => ref.invalidate(shortageListProvider(assignment.id)),
+                  onRetry: () =>
+                      ref.invalidate(shortageListProvider(assignment.id)),
                 ),
                 data: (rows) => rows.isEmpty
-                    ? const Text('No students are below the attendance threshold.')
+                    ? const Text(
+                        'No students are below the attendance threshold.',
+                      )
                     : Column(
                         children: [
                           for (final row in rows)
@@ -210,7 +227,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       );
     }
     final complete = students.every(
-      (student) => _editedStatuses[student.id] != null || student.status != null,
+      (student) =>
+          _editedStatuses[student.id] != null || student.status != null,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,8 +245,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(student.fullName, style: Theme.of(context).textTheme.titleMedium),
-                        Text('Roll ${student.rollNumber} · ${student.studentId}'),
+                        Text(
+                          student.fullName,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          'Roll ${student.rollNumber} · ${student.studentId}',
+                        ),
                       ],
                     ),
                   ),
@@ -236,15 +259,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   SizedBox(
                     width: 142,
                     child: DropdownButtonFormField<String>(
-                      key: ValueKey('attendance-status-${student.id}-${query.dateParameter}'),
+                      key: ValueKey(
+                        'attendance-status-${student.id}-${query.dateParameter}',
+                      ),
                       isExpanded: true,
-                      initialValue: _editedStatuses[student.id] ?? student.status,
+                      initialValue:
+                          _editedStatuses[student.id] ?? student.status,
                       decoration: const InputDecoration(labelText: 'Status'),
                       items: const [
-                        DropdownMenuItem(value: 'present', child: Text('Present')),
-                        DropdownMenuItem(value: 'absent', child: Text('Absent')),
+                        DropdownMenuItem(
+                          value: 'present',
+                          child: Text('Present'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'absent',
+                          child: Text('Absent'),
+                        ),
                         DropdownMenuItem(value: 'late', child: Text('Late')),
-                        DropdownMenuItem(value: 'excused', child: Text('Excused')),
+                        DropdownMenuItem(
+                          value: 'excused',
+                          child: Text('Excused'),
+                        ),
                       ],
                       onChanged: (value) {
                         if (value == null) return;
@@ -295,26 +330,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   ) async {
     setState(() => _saving = true);
     try {
-      await ref.read(attendanceRepositoryProvider).saveAttendance(
-        query: query,
-        roster: students,
-        statuses: {
-          for (final student in students)
-            student.id: _editedStatuses[student.id] ?? student.status!,
-        },
-      );
+      await ref
+          .read(attendanceRepositoryProvider)
+          .saveAttendance(
+            query: query,
+            roster: students,
+            statuses: {
+              for (final student in students)
+                student.id: _editedStatuses[student.id] ?? student.status!,
+            },
+          );
       if (!mounted) return;
       setState(_editedStatuses.clear);
       ref.invalidate(attendanceRosterProvider(query));
       ref.invalidate(shortageListProvider(assignment.id));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Attendance saved.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Attendance saved.')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -375,10 +410,41 @@ class _EmptyAssignments extends StatelessWidget {
       const SizedBox(height: 16),
       DashboardSummaryCard(summary: summary),
       const SizedBox(height: 24),
-      Text('No active teaching assignments are available.'),
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          FilledButton.icon(
+            key: const Key('dashboard-add-student'),
+            onPressed: () => GoRouter.of(context).push('/students/add'),
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('Add student'),
+          ),
+          OutlinedButton.icon(
+            key: const Key('dashboard-view-students'),
+            onPressed: () => GoRouter.of(context).push('/students'),
+            icon: const Icon(Icons.groups_outlined),
+            label: const Text('View students'),
+          ),
+          OutlinedButton.icon(
+            key: Key('dashboard-mark-attendance'),
+            onPressed: null,
+            icon: Icon(Icons.fact_check_outlined),
+            label: Text('Mark attendance'),
+          ),
+          OutlinedButton.icon(
+            key: const Key('dashboard-attendance-history'),
+            onPressed: () => GoRouter.of(context).push('/attendance-audit'),
+            icon: const Icon(Icons.history),
+            label: const Text('Attendance history'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
+      Text('No class-subject offerings are configured yet.'),
       const SizedBox(height: 8),
       Text(
-        'Ask your HOD to assign a teacher, class, and subject before taking attendance.',
+        'Configure academic classes, subjects, and their offerings in the local Django setup before marking attendance.',
         style: Theme.of(context).textTheme.bodyMedium,
       ),
     ],
