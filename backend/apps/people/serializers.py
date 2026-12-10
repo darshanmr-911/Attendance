@@ -96,8 +96,8 @@ class StudentSerializer(serializers.ModelSerializer):
         model = Student
         fields = (
             "id", "student_id", "class_section", "roll_number", "full_name", "email",
-            "phone", "guardian_name", "guardian_phone", "admission_date", "is_active",
-            "created_at", "updated_at"
+            "phone", "guardian_name", "guardian_phone", "additional_guardian_phone",
+            "admission_date", "is_active", "created_at", "updated_at"
         )
         read_only_fields = ("id", "created_at", "updated_at")
 
@@ -116,7 +116,18 @@ class StudentSerializer(serializers.ModelSerializer):
     def validate_guardian_phone(self, value):
         return _normalize_student_phone(value)
 
+    def validate_additional_guardian_phone(self, value):
+        return _normalize_student_phone(value)
+
     def validate(self, attrs):
+        if self.instance is None:
+            missing = {
+                field: "This field is required."
+                for field in ("phone", "guardian_name", "guardian_phone")
+                if not attrs.get(field)
+            }
+            if missing:
+                raise serializers.ValidationError(missing)
         class_section = attrs.get(
             "class_section", getattr(self.instance, "class_section", None)
         )
@@ -141,6 +152,23 @@ class StudentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"class_section": "You can manage students only in your department."}
             )
+        if (
+            request
+            and not getattr(request.user, "is_local_single_teacher", False)
+            and request.user.role == User.Role.TEACHER
+            and class_section
+        ):
+            from apps.assignments.models import TeachingAssignment
+
+            if not TeachingAssignment.objects.filter(
+                teacher__user=request.user,
+                teacher__is_active=True,
+                class_section=class_section,
+                is_active=True,
+            ).exists():
+                raise serializers.ValidationError(
+                    {"class_section": "You can manage students only in your assigned classes."}
+                )
         return attrs
 
 
