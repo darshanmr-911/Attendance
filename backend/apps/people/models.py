@@ -49,6 +49,7 @@ class Student(TimeStampedModel):
     phone = models.CharField(max_length=32, blank=True)
     guardian_name = models.CharField(max_length=255, blank=True)
     guardian_phone = models.CharField(max_length=32, blank=True)
+    additional_guardian_phone = models.CharField(max_length=32, blank=True)
     admission_date = models.DateField(default=timezone.localdate)
     is_active = models.BooleanField(default=True)
 
