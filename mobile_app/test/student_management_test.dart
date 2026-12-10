@@ -57,18 +57,30 @@ void main() {
       }
       if (options.path == '/academics/classes/') {
         return [
-          {'id': 7, 'department': 3, 'academic_year': 4, 'semester': 5,
-            'name': 'BSc Computer Science', 'section': 'A'},
+          {
+            'id': 7,
+            'department': 3,
+            'academic_year': 4,
+            'semester': 5,
+            'name': 'BSc Computer Science',
+            'section': 'A',
+          },
         ];
       }
       if (options.path == '/academics/departments/') {
-        return [{'id': 3, 'code': 'CSE', 'name': 'Computer Science'}];
+        return [
+          {'id': 3, 'code': 'CSE', 'name': 'Computer Science'},
+        ];
       }
       if (options.path == '/academics/academic-years/') {
-        return [{'id': 4, 'name': '2026-27'}];
+        return [
+          {'id': 4, 'name': '2026-27'},
+        ];
       }
       if (options.path == '/academics/semesters/') {
-        return [{'id': 5, 'name': 'Semester 1'}];
+        return [
+          {'id': 5, 'name': 'Semester 1'},
+        ];
       }
       throw StateError('Unexpected route: ${options.path}');
     });
@@ -103,8 +115,10 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(4), '+919876543210');
     await tester.enterText(find.byType(TextFormField).at(5), 'Parent Student');
     await tester.enterText(find.byType(TextFormField).at(6), '+919123456789');
-    expect(find.text('CSE · 2026-27 · Semester 1 · BSc Computer Science A'),
-        findsOneWidget);
+    expect(
+      find.text('CSE · 2026-27 · Semester 1 · BSc Computer Science A'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Save Student'));
     await tester.pumpAndSettle();
 
@@ -140,9 +154,9 @@ void main() {
             'roll_number': '02',
             'full_name': 'Grace Student',
             'email': '',
-            'phone': '',
-            'guardian_name': '',
-            'guardian_phone': '',
+            'phone': '+919876543210',
+            'guardian_name': 'Parent Grace',
+            'guardian_phone': '+919123456789',
             'is_active': true,
           },
         ];
@@ -192,15 +206,15 @@ void main() {
   });
 
   testWidgets(
-    'student details show guardian contact and require deactivation confirmation',
+    'student details show guardian contact and confirm removal safely',
     (tester) async {
-      Map<String, dynamic>? patchBody;
+      var deleteRequested = false;
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
       dio.httpClientAdapter = _MockAdapter((options) {
         if (options.path == '/people/students/3/' &&
-            options.method == 'PATCH') {
-          patchBody = options.data as Map<String, dynamic>;
-          return patchBody!;
+            options.method == 'DELETE') {
+          deleteRequested = true;
+          return <String, Object>{};
         }
         if (options.path == '/people/students/') {
           return [
@@ -243,26 +257,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Guardian: Parent Lin'), findsOneWidget);
       expect(find.text('Guardian phone: +919123456789'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('student-deactivate')));
+      await tester.tap(find.byKey(const Key('student-delete')));
       await tester.pumpAndSettle();
-      expect(find.text('Deactivate student?'), findsOneWidget);
+      expect(find.text('Delete student?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(patchBody, isNull);
+      expect(deleteRequested, isFalse);
 
       await tester.tap(find.byKey(const Key('student-details-3')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('student-deactivate')));
+      await tester.tap(find.byKey(const Key('student-delete')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('confirm-student-deactivation')));
+      await tester.tap(find.byKey(const Key('confirm-student-delete')));
       await tester.pumpAndSettle();
-      expect(patchBody?['is_active'], isFalse);
+      expect(deleteRequested, isTrue);
+      expect(
+        find.text('Student removed. Attendance history was preserved.'),
+        findsOneWidget,
+      );
     },
   );
 
-  testWidgets('teacher does not get HOD student write controls', (
-    tester,
-  ) async {
+  testWidgets('assigned teacher can manage students', (tester) async {
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
     dio.httpClientAdapter = _MockAdapter((options) => <Object>[]);
 
@@ -284,10 +300,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('student-add')), findsNothing);
-    expect(
-      find.text('Student management is available to HOD users.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('student-add')), findsOneWidget);
+    expect(find.text('No students match this search.'), findsOneWidget);
   });
 }
