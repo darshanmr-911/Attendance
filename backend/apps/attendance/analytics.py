@@ -15,7 +15,7 @@ from drf_spectacular.utils import (
 )
 
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHODOrTeacher
+from apps.authentication.permissions import IsHODOrTeacher, is_local_single_teacher
 
 from .models import AttendanceRecord
 
@@ -108,7 +108,7 @@ class AttendanceShortageView(APIView):
             assignment__is_active=True,
             assignment__class_section__is_active=True,
         )
-        if user.is_superuser:
+        if is_local_single_teacher(user) or user.is_superuser:
             pass
         elif user.role == User.Role.HOD:
             records = records.filter(
