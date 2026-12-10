@@ -1,3 +1,4 @@
+import hashlib
 import re
 from datetime import timedelta
 from decimal import Decimal
@@ -17,8 +18,17 @@ from .providers import SmsProviderError, get_sms_provider
 E164_PHONE_PATTERN = re.compile(r"^\+[1-9]\d{7,14}$")
 
 
-def _queue_notification(*, student, assignment, notification_type, body, idempotency_key, record=None):
-    recipient = student.guardian_phone.strip()
+def _queue_notification(
+    *,
+    student,
+    assignment,
+    notification_type,
+    body,
+    idempotency_key,
+    record=None,
+    recipient=None,
+):
+    recipient = (recipient if recipient is not None else student.guardian_phone).strip()
     defaults = {
         "student": student,
         "assignment": assignment,
@@ -69,11 +79,59 @@ def queue_absence_notification(record):
     return notification
 
 
+def queue_attendance_notification(record, *, submission_id=None):
+    if not settings.SMS_ATTENDANCE_NOTIFICATIONS_ENABLED:
+        return []
+    if not record.student.is_active:
+        return []
+
+    student = record.student
+    assignment = record.assignment
+    recipients = list(
+        dict.fromkeys(
+            phone.strip()
+            for phone in (
+                student.guardian_phone,
+                student.additional_guardian_phone,
+            )
+            if phone and phone.strip()
+        )
+    )
+    body = (
+        f"AttendAlert: Your child {student.full_name} is marked "
+        f"{record.get_status_display().upper()} for {assignment.subject.name} "
+        f"on {record.date:%d %b %Y}."
+    )
+    if not recipients:
+        recipients = [""]
+
+    notifications = []
+    for recipient in recipients:
+        recipient_key = hashlib.sha256(recipient.encode()).hexdigest()[:16]
+        submission_key = submission_id or f"{record.status}"
+        notification, _created = _queue_notification(
+            student=student,
+            assignment=assignment,
+            record=record,
+            notification_type=SmsNotification.Type.ATTENDANCE,
+            body=body,
+            recipient=recipient,
+            idempotency_key=(
+                f"attendance:{record.pk}:{submission_key}:{recipient_key}"
+            ),
+        )
+        notifications.append(notification)
+    return notifications
+
+
 def send_sms_notification(notification_id):
     """Attempt delivery once and persist only provider-confirmed success."""
     with transaction.atomic():
         notification = SmsNotification.objects.select_for_update().get(pk=notification_id)
-        if notification.notification_type == SmsNotification.Type.ABSENCE:
+        if notification.notification_type == SmsNotification.Type.ATTENDANCE:
+            if not settings.SMS_ATTENDANCE_NOTIFICATIONS_ENABLED:
+                return notification
+        elif notification.notification_type == SmsNotification.Type.ABSENCE:
             if not settings.SMS_ABSENCE_NOTIFICATIONS_ENABLED:
                 return notification
         elif not settings.SMS_SHORTAGE_NOTIFICATIONS_ENABLED:
@@ -134,9 +192,10 @@ def queue_attendance_shortage_notifications():
     threshold = Decimal(str(settings.ATTENDANCE_SHORTAGE_THRESHOLD))
     rows = (
         AttendanceRecord.objects.filter(
+            Q(assignment__teacher__is_active=True)
+            | Q(assignment__teacher__isnull=True),
             student__is_active=True,
             assignment__is_active=True,
-            assignment__teacher__is_active=True,
             assignment__class_section__is_active=True,
             assignment__class_section__semester__start_date__lte=today,
             assignment__class_section__semester__end_date__gte=today,
@@ -195,6 +254,8 @@ def retry_due_sms_notifications():
             next_retry_at__lte=timezone.now(),
         )
     )
+    if not settings.SMS_ATTENDANCE_NOTIFICATIONS_ENABLED:
+        due = due.exclude(notification_type=SmsNotification.Type.ATTENDANCE)
     if not settings.SMS_ABSENCE_NOTIFICATIONS_ENABLED:
         due = due.exclude(notification_type=SmsNotification.Type.ABSENCE)
     if not settings.SMS_SHORTAGE_NOTIFICATIONS_ENABLED:
