@@ -21,9 +21,10 @@ def env_list(name, default=""):
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "development-only-insecure-secret-change-me")
 DEBUG = False
+LOCAL_SINGLE_TEACHER_MODE = False
 ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",
-    "localhost,127.0.0.1,testserver,10.0.2.2",
+    "localhost,127.0.0.1,::1,testserver",
 )
 
 INSTALLED_APPS = [
@@ -123,6 +124,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.authentication.local_single_teacher.LocalSingleTeacherAuthentication",
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
@@ -164,6 +166,10 @@ if not 0 <= ATTENDANCE_SHORTAGE_THRESHOLD <= 100:
 
 SMS_PROVIDER = os.getenv("SMS_PROVIDER", "twilio").strip().lower()
 SMS_ABSENCE_NOTIFICATIONS_ENABLED = env_bool("SMS_ABSENCE_NOTIFICATIONS_ENABLED")
+SMS_ATTENDANCE_NOTIFICATIONS_ENABLED = env_bool(
+    "SMS_ATTENDANCE_NOTIFICATIONS_ENABLED",
+    SMS_ABSENCE_NOTIFICATIONS_ENABLED,
+)
 SMS_SHORTAGE_NOTIFICATIONS_ENABLED = env_bool("SMS_SHORTAGE_NOTIFICATIONS_ENABLED")
 SMS_REQUEST_TIMEOUT = float(os.getenv("SMS_REQUEST_TIMEOUT", "5"))
 SMS_MAX_ATTEMPTS = int(os.getenv("SMS_MAX_ATTEMPTS", "5"))
@@ -173,7 +179,11 @@ TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
 TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "").strip()
 if SMS_REQUEST_TIMEOUT <= 0 or SMS_MAX_ATTEMPTS < 1 or SMS_RETRY_INTERVAL_SECONDS < 1:
     raise ValueError("SMS timeout, attempts, and retry interval must be positive.")
-if SMS_ABSENCE_NOTIFICATIONS_ENABLED or SMS_SHORTAGE_NOTIFICATIONS_ENABLED:
+if (
+    SMS_ATTENDANCE_NOTIFICATIONS_ENABLED
+    or SMS_ABSENCE_NOTIFICATIONS_ENABLED
+    or SMS_SHORTAGE_NOTIFICATIONS_ENABLED
+):
     if SMS_PROVIDER != "twilio":
         raise ValueError("SMS_PROVIDER must be 'twilio' when SMS notifications are enabled.")
     if not (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER):
