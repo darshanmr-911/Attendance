@@ -1,7 +1,11 @@
 from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
-from apps.authentication.permissions import IsHOD, IsHODOrTeacher
+from apps.authentication.permissions import (
+    IsHOD,
+    IsHODOrTeacher,
+    is_local_single_teacher,
+)
 
 from .models import TeachingAssignment
 from .serializers import TeachingAssignmentSerializer
@@ -18,6 +22,8 @@ class TeachingAssignmentViewSet(ModelViewSet):
         queryset = TeachingAssignment.objects.select_related(
             "teacher__user", "teacher__department", "class_section", "subject"
         )
+        if is_local_single_teacher(user):
+            return queryset.all()
         if user.is_superuser:
             return queryset.all()
         if user.role == User.Role.HOD:
