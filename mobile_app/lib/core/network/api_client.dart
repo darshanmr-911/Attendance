@@ -3,10 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
-import '../storage/secure_token_storage.dart';
 
 final apiClientProvider = Provider<Dio>((ref) {
-  final tokenStorage = ref.watch(secureTokenStorageProvider);
   final apiUri = Uri.parse(AppConfig.apiBaseUrl);
 
   if (kReleaseMode && apiUri.scheme != 'https') {
@@ -26,15 +24,11 @@ final apiClientProvider = Provider<Dio>((ref) {
 
   dio.interceptors.add(
     InterceptorsWrapper(
-      onRequest: (options, handler) async {
+      onRequest: (options, handler) {
         if (kDebugMode) {
           debugPrint('[API] --> ${options.method} ${options.uri}');
         }
 
-        final accessToken = await tokenStorage.readAccessToken();
-        if (accessToken != null && accessToken.isNotEmpty) {
-          options.headers['Authorization'] = 'Bearer $accessToken';
-        }
         handler.next(options);
       },
       onResponse: (response, handler) {
