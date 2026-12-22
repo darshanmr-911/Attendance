@@ -31,6 +31,7 @@ class AttendanceReportView(APIView):
     permission_classes = (IsHODOrTeacher,)
     csv_header = (
         "date",
+        "period",
         "student_id",
         "student_name",
         "roll_number",
@@ -52,6 +53,7 @@ class AttendanceReportView(APIView):
                 "department",
                 "subject",
                 "student",
+                "period",
             )
         ] + [
             OpenApiParameter(name, OpenApiTypes.DATE, OpenApiParameter.QUERY)
@@ -119,6 +121,16 @@ class AttendanceReportView(APIView):
                 raise ValidationError({parameter: "Enter a valid integer ID."})
             queryset = queryset.filter(**{lookup: value})
 
+        period_value = request.query_params.get("period")
+        if period_value is not None:
+            if not period_value.isdigit() or not (
+                AttendanceRecord.MIN_PERIOD
+                <= int(period_value)
+                <= AttendanceRecord.MAX_PERIOD
+            ):
+                raise ValidationError({"period": "Period must be between 1 and 12."})
+            queryset = queryset.filter(period=int(period_value))
+
         start_date = self._date_filter(request.query_params.get("date_from"), "date_from")
         end_date = self._date_filter(request.query_params.get("date_to"), "date_to")
         exact_date = self._date_filter(request.query_params.get("date"), "date")
@@ -138,7 +150,7 @@ class AttendanceReportView(APIView):
             queryset = queryset.filter(status=attendance_status)
 
         queryset = queryset.order_by(
-            "date", "assignment__class_section__name", "student__roll_number"
+            "date", "period", "assignment__class_section__name", "student__roll_number"
         )
         export = request.query_params.get("export", "json").lower()
         if export not in {"json", "csv", "xlsx", "pdf"}:
@@ -188,6 +200,7 @@ class AttendanceReportView(APIView):
         subject = record.assignment.subject
         return {
             "date": record.date.isoformat(),
+            "period": record.period,
             "student_id": record.student.student_id,
             "student_name": record.student.full_name,
             "roll_number": record.student.roll_number,
@@ -212,6 +225,7 @@ class AttendanceReportView(APIView):
             ("department", "department"),
             ("subject", "subject"),
             ("student", "student"),
+            ("period", "period"),
             ("date", "date"),
             ("date_from", "date from"),
             ("date_to", "date to"),
@@ -253,8 +267,9 @@ class AttendanceSummaryReportView(APIView):
     permission_classes = (IsHODOrTeacher,)
     groupings = {
         "day": ("day",),
+        "period": ("period_number",),
         "month": ("month_year", "month_number"),
-        "student": ("student_identifier", "student_name"),
+        "student": ("student_pk", "student_identifier", "student_name"),
         "subject": ("subject_id", "subject_code", "subject_name"),
         "class": ("class_id", "class_name", "section", "department_code"),
         "department": ("department_id", "department_code", "department_name"),
@@ -264,7 +279,7 @@ class AttendanceSummaryReportView(APIView):
         parameters=[
             OpenApiParameter(
                 "group_by", OpenApiTypes.STR, OpenApiParameter.QUERY,
-                enum=("day", "month", "student", "subject", "class", "department"),
+                enum=("day", "period", "month", "student", "subject", "class", "department"),
             ),
             *[
                 OpenApiParameter(name, OpenApiTypes.INT, OpenApiParameter.QUERY)
@@ -274,6 +289,7 @@ class AttendanceSummaryReportView(APIView):
                     "department",
                     "subject",
                     "student",
+                    "period",
                 )
             ],
             OpenApiParameter("date_from", OpenApiTypes.DATE, OpenApiParameter.QUERY),
@@ -292,7 +308,11 @@ class AttendanceSummaryReportView(APIView):
         group_by = request.query_params.get("group_by", "day")
         if group_by not in self.groupings:
             raise ValidationError(
-                {"group_by": "Choose day, month, student, subject, class, or department."}
+                {
+                    "group_by": (
+                        "Choose day, period, month, student, subject, class, or department."
+                    )
+                }
             )
 
         queryset = AttendanceRecord.objects.select_related(
@@ -329,6 +349,16 @@ class AttendanceSummaryReportView(APIView):
                     raise ValidationError({parameter: "Enter a valid integer ID."})
                 queryset = queryset.filter(**{lookup: value})
 
+        period_value = request.query_params.get("period")
+        if period_value is not None:
+            if not period_value.isdigit() or not (
+                AttendanceRecord.MIN_PERIOD
+                <= int(period_value)
+                <= AttendanceRecord.MAX_PERIOD
+            ):
+                raise ValidationError({"period": "Period must be between 1 and 12."})
+            queryset = queryset.filter(period=int(period_value))
+
         start = self._parse_date(request.query_params.get("date_from"), "date_from")
         end = self._parse_date(request.query_params.get("date_to"), "date_to")
         if start and end and end < start:
@@ -341,8 +371,10 @@ class AttendanceSummaryReportView(APIView):
         keys = self.groupings[group_by]
         expressions = {
             "day": F("date"),
+            "period_number": "period",
             "month_year": ExtractYear("date"),
             "month_number": ExtractMonth("date"),
+            "student_pk": "student_id",
             "student_identifier": "student__student_id",
             "student_name": "student__full_name",
             "subject_id": "assignment__subject_id",
@@ -387,6 +419,8 @@ class AttendanceSummaryReportView(APIView):
                 year = group.pop("month_year")
                 month = group.pop("month_number")
                 group["month"] = f"{year:04d}-{month:02d}-01"
+            if "period_number" in group:
+                group["period"] = group.pop("period_number")
             if "student_identifier" in group:
                 group["student_id"] = group.pop("student_identifier")
             group["attendance_percentage"] = (
