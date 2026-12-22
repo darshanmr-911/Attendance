@@ -62,8 +62,40 @@ class Student(TimeStampedModel):
             ),
         ]
 
+    def get_guardian_phones(self):
+        """Return distinct non-empty guardian phone numbers in priority order."""
+        candidates = [guardian.phone for guardian in self.guardians.all()]
+        candidates.extend([self.guardian_phone, self.additional_guardian_phone])
+        return list(
+            dict.fromkeys(
+                phone.strip() for phone in candidates if phone and phone.strip()
+            )
+        )
+
     def __str__(self):
         return f"{self.student_id} — {self.full_name}"
+
+
+class StudentGuardian(TimeStampedModel):
+    student = models.ForeignKey(
+        Student, on_delete=models.CASCADE, related_name="guardians"
+    )
+    name = models.CharField(max_length=255)
+    relationship = models.CharField(max_length=64, blank=True)
+    phone = models.CharField(max_length=32)
+    is_primary = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("-is_primary", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("student", "phone"),
+                name="unique_guardian_phone_per_student",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.phone}) — {self.student}"
 
 
 class StudentSubjectEnrollment(TimeStampedModel):
