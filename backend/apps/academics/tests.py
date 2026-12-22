@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -43,6 +44,87 @@ class AcademicManagementApiTests(APITestCase):
 
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(create_response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_teacher_cannot_create_academic_years(self):
+        self.client.force_authenticate(self.teacher)
+
+        response = self.client.post(
+            "/api/v1/academics/academic-years/",
+            {
+                "name": "2026-27",
+                "start_date": "2026-06-01",
+                "end_date": "2027-05-31",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_teacher_can_create_academic_setup_on_loopback(self):
+        request_meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+        department = self.client.post(
+            "/api/v1/academics/departments/",
+            {"name": "Computer Science", "code": "CSE"},
+            format="json",
+            **request_meta,
+        )
+        year = self.client.post(
+            "/api/v1/academics/academic-years/",
+            {
+                "name": "2026-27",
+                "start_date": "2026-06-01",
+                "end_date": "2027-05-31",
+                "is_current": True,
+            },
+            format="json",
+            **request_meta,
+        )
+        semester = self.client.post(
+            "/api/v1/academics/semesters/",
+            {
+                "academic_year": year.data["id"],
+                "number": 1,
+                "name": "Semester 1",
+                "start_date": "2026-06-01",
+                "end_date": "2026-11-30",
+            },
+            format="json",
+            **request_meta,
+        )
+        class_section = self.client.post(
+            "/api/v1/academics/classes/",
+            {
+                "department": department.data["id"],
+                "academic_year": year.data["id"],
+                "semester": semester.data["id"],
+                "name": "Computer Science",
+                "section": "A",
+            },
+            format="json",
+            **request_meta,
+        )
+
+        self.assertEqual(department.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(year.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(semester.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(class_section.status_code, status.HTTP_201_CREATED)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_academic_setup_rejects_non_loopback_clients(self):
+        response = self.client.post(
+            "/api/v1/academics/academic-years/",
+            {
+                "name": "2026-27",
+                "start_date": "2026-06-01",
+                "end_date": "2027-05-31",
+            },
+            format="json",
+            REMOTE_ADDR="192.0.2.10",
+            HTTP_HOST="127.0.0.1",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_hod_can_only_read_and_edit_their_department(self):
         other_department = Department.objects.create(name="Mathematics", code="MATH")
@@ -405,3 +487,46 @@ class AcademicManagementApiTests(APITestCase):
 
         self.assertEqual(class_response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(subject_response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_deleting_referenced_semester_or_class_does_not_raise_500(self):
+        from apps.people.models import Student
+
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+        year = AcademicYear.objects.create(
+            name="2026-27",
+            start_date=date(2026, 6, 1),
+            end_date=date(2027, 5, 31),
+        )
+        semester = Semester.objects.create(
+            academic_year=year,
+            number=1,
+            name="Semester 1",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 11, 30),
+        )
+        class_section = ClassSection.objects.create(
+            department=self.department,
+            academic_year=year,
+            semester=semester,
+            name="BSc Computer Science",
+            section="A",
+        )
+        Student.objects.create(
+            student_id="STU-PROT-1",
+            class_section=class_section,
+            roll_number="01",
+            full_name="Protected Student",
+        )
+
+        semester_delete = self.client.delete(
+            f"/api/v1/academics/semesters/{semester.pk}/", **meta
+        )
+        class_delete = self.client.delete(
+            f"/api/v1/academics/classes/{class_section.pk}/", **meta
+        )
+
+        self.assertEqual(semester_delete.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(class_delete.status_code, status.HTTP_204_NO_CONTENT)
+        class_section.refresh_from_db()
+        self.assertFalse(class_section.is_active)
