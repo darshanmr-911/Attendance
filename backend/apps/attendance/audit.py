@@ -17,6 +17,7 @@ def attendance_snapshot(record):
         "subject_code": subject.code,
         "subject_name": subject.name,
         "date": record.date.isoformat(),
+        "period": record.period,
         "status": record.status,
         "note": record.note,
     }
