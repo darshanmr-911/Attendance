@@ -5,11 +5,14 @@ import '../authentication/data/auth_repository.dart';
 import 'term_management_repository.dart';
 
 class TermManagementScreen extends ConsumerWidget {
-  const TermManagementScreen({super.key});
+  const TermManagementScreen({super.key, this.localSetup = false});
+
+  final bool localSetup;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(authenticatedProfileProvider);
+    final canManage = localSetup || profile.asData?.value.role == 'hod';
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -22,7 +25,7 @@ class TermManagementScreen extends ConsumerWidget {
             ],
           ),
         ),
-        floatingActionButton: profile.asData?.value.role == 'hod'
+        floatingActionButton: canManage
             ? Builder(
                 builder: (buttonContext) => FloatingActionButton.extended(
                   key: const Key('term-add'),
@@ -36,7 +39,7 @@ class TermManagementScreen extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) =>
               Center(child: Text('Profile unavailable: $error')),
-          data: (user) => user.role == 'hod'
+          data: (user) => localSetup || user.role == 'hod'
               ? const TabBarView(children: [_YearList(), _SemesterList()])
               : const Center(
                   child: Text('Academic calendar management is for HOD users.'),
