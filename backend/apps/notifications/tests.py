@@ -14,7 +14,7 @@ from rest_framework.test import APITestCase
 from apps.academics.models import AcademicYear, ClassSection, Department, Semester, Subject
 from apps.assignments.models import TeachingAssignment
 from apps.attendance.models import AttendanceRecord
-from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
+from apps.people.models import Student, StudentGuardian, StudentSubjectEnrollment, TeacherProfile
 
 from .models import SmsNotification
 from .providers import SmsProviderError, TwilioSmsProvider
@@ -91,6 +91,27 @@ class TwilioProviderTests(TestCase):
 
         with self.assertRaises(SmsProviderError):
             TwilioSmsProvider().send("+919876543210", "Absent")
+
+    @override_settings(
+        TWILIO_ACCOUNT_SID="AC123",
+        TWILIO_AUTH_TOKEN="test-token",
+        TWILIO_FROM_NUMBER="+15550001111",
+    )
+    @patch("apps.notifications.providers.urlopen")
+    def test_twilio_provider_fetches_live_message_status(self, mock_urlopen):
+        response = MagicMock(status=200)
+        response.read.return_value = json.dumps(
+            {"sid": "SM999", "status": "delivered"}
+        ).encode()
+        response.__enter__.return_value = response
+        mock_urlopen.return_value = response
+
+        payload = TwilioSmsProvider().fetch_status("SM999")
+
+        request = mock_urlopen.call_args.args[0]
+        self.assertEqual(request.get_method(), "GET")
+        self.assertIn("/Messages/SM999.json", request.full_url)
+        self.assertEqual(payload["status"], "delivered")
 
 
 class SmsNotificationServiceTests(TestCase):
@@ -389,3 +410,311 @@ class SmsNotificationHistoryApiTests(APITestCase):
         self.assertEqual(response.data[0]["recipient"], "••••3210")
         self.assertEqual(response.data[0]["provider_response"], {"status": "queued"})
         self.assertNotIn("Private message", str(response.data))
+
+    @override_settings(
+        DEBUG=True,
+        LOCAL_SINGLE_TEACHER_MODE=True,
+        SMS_ATTENDANCE_NOTIFICATIONS_ENABLED=True,
+        SMS_MAX_ATTEMPTS=3,
+        SMS_RETRY_INTERVAL_SECONDS=300,
+    )
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_present_and_absent_alerts_fan_out_to_all_guardians_with_period_and_logical_idempotency(
+        self, get_provider
+    ):
+        department = Department.objects.create(name="Electronics", code="ECE")
+        year = AcademicYear.objects.create(
+            name="2026-27", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31)
+        )
+        semester = Semester.objects.create(
+            academic_year=year,
+            number=1,
+            name="Semester 1",
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+        )
+        class_section = ClassSection.objects.create(
+            department=department,
+            academic_year=year,
+            semester=semester,
+            name="BE Electronics",
+            section="A",
+        )
+        subject = Subject.objects.create(
+            department=department,
+            semester=semester,
+            code="EC101",
+            name="Digital Circuits",
+        )
+        assignment = TeachingAssignment.objects.create(
+            class_section=class_section, subject=subject
+        )
+        student = Student.objects.create(
+            student_id="1RV26EC001",
+            class_section=class_section,
+            roll_number="01",
+            full_name="Kavya Rao",
+            phone="+919876500001",
+            guardian_name="Mother Rao",
+            guardian_phone="+919876500011",
+            additional_guardian_phone="+919876500012",
+        )
+        StudentGuardian.objects.bulk_create(
+            [
+                StudentGuardian(
+                    student=student,
+                    name="Mother Rao",
+                    relationship="Mother",
+                    phone="+919876500011",
+                    is_primary=True,
+                ),
+                StudentGuardian(
+                    student=student,
+                    name="Father Rao",
+                    relationship="Father",
+                    phone="+919876500012",
+                ),
+                StudentGuardian(
+                    student=student,
+                    name="Aunt Rao",
+                    relationship="Guardian",
+                    phone="+919876500013",
+                ),
+            ]
+        )
+        StudentSubjectEnrollment.objects.create(student=student, subject=subject)
+
+        provider = Mock()
+        provider.send.side_effect = [
+            (f"SM-INIT-{idx}", {"sid": f"SM-INIT-{idx}", "status": "queued"})
+            for idx in range(1, 10)
+        ]
+        get_provider.return_value = provider
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+
+        # 1. Mark PRESENT for Period 2 -> 3 SMS sent (one per guardian)
+        with self.captureOnCommitCallbacks(execute=True):
+            created_present = self.client.post(
+                "/api/v1/attendance/records/",
+                {
+                    "subject": subject.pk,
+                    "student": student.pk,
+                    "date": "2026-09-15",
+                    "period": 2,
+                    "status": "present",
+                },
+                format="json",
+                **meta,
+            )
+        self.assertEqual(created_present.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(provider.send.call_count, 3)
+        recipients_sent = [call.args[0] for call in provider.send.call_args_list]
+        self.assertEqual(
+            recipients_sent,
+            ["+919876500011", "+919876500012", "+919876500013"],
+        )
+        first_body = provider.send.call_args_list[0].args[1]
+        self.assertIn("Kavya Rao", first_body)
+        self.assertIn("PRESENT", first_body)
+        self.assertIn("Digital Circuits", first_body)
+        self.assertIn("Period 2", first_body)
+        self.assertIn("15 Sep 2026", first_body)
+
+        # 2. Delete and re-create the exact same PRESENT record for Period 2 -> 0 duplicate SMS!
+        record_id = created_present.data["id"]
+        self.client.delete(f"/api/v1/attendance/records/{record_id}/", **meta)
+        with self.captureOnCommitCallbacks(execute=True):
+            recreated = self.client.post(
+                "/api/v1/attendance/records/",
+                {
+                    "subject": subject.pk,
+                    "student": student.pk,
+                    "date": "2026-09-15",
+                    "period": 2,
+                    "status": "present",
+                },
+                format="json",
+                **meta,
+            )
+        self.assertEqual(recreated.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(provider.send.call_count, 3)
+        self.assertEqual(SmsNotification.objects.count(), 3)
+
+        # 3. Update status from PRESENT to ABSENT on Period 2 -> 3 new ABSENT SMS sent
+        with self.captureOnCommitCallbacks(execute=True):
+            updated_absent = self.client.patch(
+                f"/api/v1/attendance/records/{recreated.data['id']}/",
+                {"status": "absent"},
+                format="json",
+                **meta,
+            )
+        self.assertEqual(updated_absent.status_code, status.HTTP_200_OK)
+        self.assertEqual(provider.send.call_count, 6)
+        self.assertIn("ABSENT", provider.send.call_args_list[3].args[1])
+        self.assertIn("Period 2", provider.send.call_args_list[3].args[1])
+
+        # 4. LATE status does not trigger attendance SMS
+        with self.captureOnCommitCallbacks(execute=True):
+            late_resp = self.client.post(
+                "/api/v1/attendance/records/",
+                {
+                    "subject": subject.pk,
+                    "student": student.pk,
+                    "date": "2026-09-15",
+                    "period": 4,
+                    "status": "late",
+                },
+                format="json",
+                **meta,
+            )
+        self.assertEqual(late_resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(provider.send.call_count, 6)
+
+        # 5. Local single-teacher SMS history returns unmasked recipient, body, subject, and period
+        history = self.client.get("/api/v1/notifications/sms/", {"period": 2}, **meta)
+        self.assertEqual(history.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(history.data), 6)
+        self.assertEqual(history.data[0]["subject_name"], "Digital Circuits")
+        self.assertEqual(history.data[0]["period"], 2)
+        self.assertTrue(history.data[0]["recipient"].startswith("+9198765"))
+        self.assertIn("Kavya Rao", history.data[0]["body"])
+
+    @override_settings(
+        DEBUG=True,
+        LOCAL_SINGLE_TEACHER_MODE=True,
+        SMS_ATTENDANCE_NOTIFICATIONS_ENABLED=True,
+        SMS_MAX_ATTEMPTS=2,
+        SMS_RETRY_INTERVAL_SECONDS=300,
+    )
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_manual_retry_and_delivery_status_refresh_endpoints(self, get_provider):
+        department = Department.objects.create(name="Mechanical", code="MECH")
+        year = AcademicYear.objects.create(
+            name="2026-27", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31)
+        )
+        semester = Semester.objects.create(
+            academic_year=year,
+            number=1,
+            name="Semester 1",
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+        )
+        class_section = ClassSection.objects.create(
+            department=department,
+            academic_year=year,
+            semester=semester,
+            name="BE Mechanical",
+            section="A",
+        )
+        subject = Subject.objects.create(
+            department=department,
+            semester=semester,
+            code="ME101",
+            name="Thermodynamics",
+        )
+        assignment = TeachingAssignment.objects.create(
+            class_section=class_section, subject=subject
+        )
+        student = Student.objects.create(
+            student_id="1RV26ME001",
+            class_section=class_section,
+            roll_number="01",
+            full_name="Rohan Patel",
+            guardian_phone="+919876511111",
+        )
+        StudentSubjectEnrollment.objects.create(student=student, subject=subject)
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+
+        # First attempt fails due to Twilio outage
+        failing_provider = Mock()
+        failing_provider.send.side_effect = SmsProviderError(
+            "Could not reach the SMS provider."
+        )
+        get_provider.return_value = failing_provider
+
+        with self.captureOnCommitCallbacks(execute=True):
+            created = self.client.post(
+                "/api/v1/attendance/records/",
+                {
+                    "subject": subject.pk,
+                    "student": student.pk,
+                    "date": "2026-09-18",
+                    "period": 1,
+                    "status": "absent",
+                },
+                format="json",
+                **meta,
+            )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        notification = SmsNotification.objects.get()
+        self.assertEqual(notification.status, SmsNotification.Status.FAILED)
+        self.assertEqual(notification.attempt_count, 1)
+        self.assertIn("Could not reach", notification.last_error)
+
+        # Manual retry succeeds immediately even though 300s backoff has not elapsed
+        working_provider = Mock()
+        working_provider.send.return_value = (
+            "SM-MANUAL-1",
+            {"sid": "SM-MANUAL-1", "status": "queued"},
+        )
+        working_provider.fetch_status.return_value = {
+            "sid": "SM-MANUAL-1",
+            "status": "delivered",
+        }
+        get_provider.return_value = working_provider
+
+        retried = self.client.post(
+            f"/api/v1/notifications/sms/{notification.pk}/retry/",
+            format="json",
+            **meta,
+        )
+        self.assertEqual(retried.status_code, status.HTTP_200_OK)
+        self.assertEqual(retried.data["status"], SmsNotification.Status.SENT)
+        self.assertEqual(retried.data["provider_status"], "queued")
+        self.assertEqual(retried.data["provider_message_id"], "SM-MANUAL-1")
+        self.assertEqual(retried.data["attempt_count"], 2)
+
+        # Retrying an already-sent notification is rejected (no duplicate send)
+        duplicate_retry = self.client.post(
+            f"/api/v1/notifications/sms/{notification.pk}/retry/",
+            format="json",
+            **meta,
+        )
+        self.assertEqual(duplicate_retry.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(working_provider.send.call_count, 1)
+
+        # Refresh delivery status transitions SENT -> DELIVERED
+        refreshed = self.client.post(
+            f"/api/v1/notifications/sms/{notification.pk}/refresh-status/",
+            format="json",
+            **meta,
+        )
+        self.assertEqual(refreshed.status_code, status.HTTP_200_OK)
+        self.assertEqual(refreshed.data["status"], SmsNotification.Status.DELIVERED)
+        self.assertEqual(refreshed.data["provider_status"], "delivered")
+        self.assertIsNotNone(refreshed.data["delivered_at"])
+
+        # Bulk retry-failed endpoint retries another failed notification
+        second_failed = SmsNotification.objects.create(
+            student=student,
+            assignment=assignment,
+            notification_type=SmsNotification.Type.ATTENDANCE,
+            recipient="+919876522222",
+            body="AttendAlert retry bulk test",
+            status=SmsNotification.Status.FAILED,
+            attempt_count=1,
+            idempotency_key="bulk-retry-test",
+        )
+        working_provider.send.return_value = (
+            "SM-BULK-1",
+            {"sid": "SM-BULK-1", "status": "sent"},
+        )
+        bulk = self.client.post(
+            "/api/v1/notifications/sms/retry-failed/",
+            format="json",
+            **meta,
+        )
+        self.assertEqual(bulk.status_code, status.HTTP_200_OK)
+        self.assertEqual(bulk.data, {"attempted": 1, "sent": 1, "failed": 0})
+        second_failed.refresh_from_db()
+        self.assertEqual(second_failed.status, SmsNotification.Status.SENT)
