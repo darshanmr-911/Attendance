@@ -39,9 +39,9 @@ class AttendanceReportRepository {
           'group_by': groupBy,
           if (dateFrom != null) 'date_from': _isoDate(dateFrom),
           if (dateTo != null) 'date_to': _isoDate(dateTo),
-          if (subjectId != null) 'subject': subjectId,
-          if (studentId != null) 'student': studentId,
-          if (period != null) 'period': period,
+          'subject': ?subjectId,
+          'student': ?studentId,
+          'period': ?period,
         },
       );
       final results = response.data?['results'];
@@ -105,9 +105,9 @@ class AttendanceReportRepository {
           'export': 'csv',
           if (dateFrom != null) 'date_from': _isoDate(dateFrom),
           if (dateTo != null) 'date_to': _isoDate(dateTo),
-          if (subjectId != null) 'subject': subjectId,
-          if (studentId != null) 'student': studentId,
-          if (period != null) 'period': period,
+          'subject': ?subjectId,
+          'student': ?studentId,
+          'period': ?period,
         },
         options: Options(responseType: ResponseType.bytes),
       );
@@ -141,9 +141,9 @@ class AttendanceReportRepository {
           'export': format,
           if (dateFrom != null) 'date_from': _isoDate(dateFrom),
           if (dateTo != null) 'date_to': _isoDate(dateTo),
-          if (subjectId != null) 'subject': subjectId,
-          if (studentId != null) 'student': studentId,
-          if (period != null) 'period': period,
+          'subject': ?subjectId,
+          'student': ?studentId,
+          'period': ?period,
         },
         options: Options(responseType: ResponseType.bytes),
       );
