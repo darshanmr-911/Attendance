@@ -14,10 +14,15 @@ final authenticatedProfileProvider =
       } on DioException catch (error) {
         throw ApiException.fromDio(error);
       }
-});
+    });
 
 class AuthenticatedProfile {
-  const AuthenticatedProfile({required this.id, required this.email, required this.fullName, required this.role});
+  const AuthenticatedProfile({
+    required this.id,
+    required this.email,
+    required this.fullName,
+    required this.role,
+  });
 
   final String id;
   final String email;
@@ -25,8 +30,10 @@ class AuthenticatedProfile {
   final String role;
 
   factory AuthenticatedProfile.fromJson(Map<String, dynamic> json) {
-    if (json['id'] is! String || json['email'] is! String ||
-        json['full_name'] is! String || json['role'] is! String) {
+    if (json['id'] is! String ||
+        json['email'] is! String ||
+        json['full_name'] is! String ||
+        json['role'] is! String) {
       throw const ApiException('The server returned an invalid user profile.');
     }
     return AuthenticatedProfile(
@@ -37,4 +44,3 @@ class AuthenticatedProfile {
     );
   }
 }
-
