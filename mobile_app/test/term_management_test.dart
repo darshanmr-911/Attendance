@@ -6,7 +6,7 @@ import 'package:attend_alert/core/network/api_client.dart';
 import 'package:attend_alert/features/academics/term_management_screen.dart';
 import 'package:attend_alert/features/authentication/data/auth_repository.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
