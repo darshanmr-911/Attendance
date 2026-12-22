@@ -1,6 +1,13 @@
 # API reference
 
-All endpoints are rooted at `/api/v1/`. JSON is used for request and response bodies. Authenticated endpoints require `Authorization: Bearer <access-token>`.
+All endpoints are rooted at `/api/v1/`. JSON is used for request and response
+bodies. Outside local development, protected endpoints require
+`Authorization: Bearer <access-token>`.
+
+The Flutter app uses a no-login development mode. Django creates an in-memory
+single-teacher identity only when `DEBUG` and `LOCAL_SINGLE_TEACHER_MODE` are
+enabled and both the client address and request host are loopback. Do not bind
+this mode to a LAN interface or expose it through a proxy.
 
 ## Health
 
@@ -10,14 +17,19 @@ All endpoints are rooted at `/api/v1/`. JSON is used for request and response bo
 {"status": "healthy", "application": "AttendAlert"}
 ```
 
-## Authentication
+## Legacy JWT endpoints
+
+The Flutter app does not use account login or JWT. These endpoints remain for
+compatibility with existing protected API clients and are not part of the local
+single-teacher mobile workflow.
 
 ### Login
 
-`POST /api/v1/auth/login/` — exchange email and password for a JWT pair.
+`POST /api/v1/auth/login/` — exchange the staff login ID (an email-shaped ID)
+and password for a JWT pair.
 
 ```json
-{"email": "admin@example.com", "password": "your-password"}
+{"email": "teacher-abc123@attendalert.local", "password": "your-password"}
 ```
 
 Success response:
@@ -29,21 +41,6 @@ Success response:
 Invalid credentials return HTTP 401. The response is intentionally the same for an
 unknown email, an incorrect password, and an inactive account. Missing fields return
 HTTP 400 with field-specific validation errors.
-
-The login endpoint does not include public registration. To reset an existing
-development account's password without changing or deleting the account, run
-`cd backend && .venv/bin/python manage.py changepassword <email>`; Django prompts
-securely for the new password and stores its normal password hash. If the account
-does not exist, create a local test user interactively (with a hidden password
-prompt) using the existing manager:
-
-```sh
-cd backend
-.venv/bin/python manage.py shell -c 'from getpass import getpass; from django.contrib.auth import get_user_model; from django.contrib.auth.password_validation import validate_password; User = get_user_model(); email = input("Email: ").strip(); full_name = input("Full name: ").strip(); password = getpass("Password: "); validate_password(password, user=User(email=email, full_name=full_name)); User.objects.create_user(email=email, full_name=full_name, password=password)'
-```
-
-`create_user` hashes the password and creates active users by default. These
-commands operate on the database selected by the current Django environment.
 
 ### Refresh
 
@@ -75,14 +72,16 @@ seven-day daily activity; a rolling 12-calendar-month attendance trend; and the
 count of students below the configured attendance threshold. Monthly rows include
 present, late, absent, and excused totals, eligible and attended session counts,
 and attendance percentage. Empty months return zero counts and a null percentage.
-The endpoint requires an HOD or teacher account. HODs receive
-totals limited to their assigned department; teachers receive totals limited to
-their own active teaching assignments. A platform superuser receives college-wide
-totals. The response contains no student names or contact details.
+Outside local development, the endpoint requires a protected staff identity.
+HODs receive totals limited to their assigned department; authenticated teachers
+receive totals limited to their own active teaching assignments. The local
+single-teacher identity receives totals for the locally configured database.
+The response contains no student names or contact details.
 
 ## Academic management
 
-Academic management endpoints require an authenticated account. HODs can list,
+Academic management endpoints require a protected staff identity outside local
+development. HODs can list,
 retrieve, and update only their assigned department. Only platform superusers can
 create departments. Teachers can read the department on their teacher profile.
 Academic years and semesters are shared institutional calendars; teachers can read
@@ -97,38 +96,39 @@ active teaching assignments.
 - `/api/v1/academics/subjects/` — department, semester, subject code, name, and credit count.
 
 Class lists can be filtered by department, academic year, semester, and active state.
-Subject lists can be filtered by department, semester, and active state. An
-academic year with semesters cannot be deleted until its semesters are removed.
+Subject lists can be filtered by department, semester, and active state. In
+local single-teacher mode, the mobile app reads configured academic records;
+academic structure is not edited from the app. An academic year with semesters
+cannot be deleted until its semesters are removed.
 
 ## Student and teacher management
 
-People endpoints require authentication and HOD access for writes. HODs can
-manage `/api/v1/people/students/` records and teacher profiles only within their
-assigned department, including student and guardian contact fields. Teachers can
-see roster fields only for students in classes and subjects they teach;
-guardian and contact fields remain HOD-only. HODs can create teacher accounts
-and profiles at `/api/v1/people/teachers/`; the submitted password is write-only.
-A teacher can read only their own profile, while HODs can list and manage all
-teacher profiles.
+People endpoints are protected outside local development. In local
+single-teacher mode, student and guardian records are available only to
+loopback/USB-reversed requests; they are not accessible to unrestricted LAN or
+public clients. The Flutter app has no staff login or teacher-registration
+workflow.
 
-HODs manage student/subject enrollments at `/api/v1/people/enrollments/`. A
-student and subject must belong to the same department and semester, and each pair
-can be enrolled once. Teachers can list only active enrollments for their own
-active class/subject assignments. Student roster requests accept a `subject`
-filter to return only students actively enrolled in that subject.
+A student and subject must belong to the same department and semester, and each
+pair can be enrolled once. In local mode, student creation enrolls the student
+in the active subjects for that class's existing class-subject offerings.
+Student roster requests accept a `subject` filter to return only students
+actively enrolled in that subject.
 
-HODs manage teaching assignments only in their department at
-`/api/v1/assignments/teaching/`. Each class
-and subject pair can have only one active teacher assignment. Teachers can list
-and view only their own active assignments. A teacher can read a roster only for
-a class with an active assignment; roster responses omit guardian and contact
-fields. HODs retain full student record access.
+The legacy `/api/v1/assignments/teaching/` endpoint and table preserve
+class-subject offerings and older teacher links. A class-subject offering can
+now exist without a teacher; the mobile app does not expose teacher assignment
+management.
+Each class and subject pair can have only one active offering. Authenticated
+legacy clients retain the prior role-scoped assignment behavior.
 
 ## Attendance
 
-`/api/v1/attendance/records/` supports authenticated list, retrieve, create,
-update, and delete operations. Teachers can access records for their own active
-assignments; HODs can review and manage records only in their department. Each record contains an
+`/api/v1/attendance/records/` supports protected list, retrieve, create,
+update, and delete operations. Authenticated teachers can access records for
+their own active assignments; HODs can review and manage records only in their
+department. The loopback-only local identity can use all locally configured
+class-subject offerings. Each record contains an
 assignment, student, date, status (`present`, `absent`, `late`, or `excused`),
 and optional note. The student must belong to the assignment's class, the date
 must be within the semester, and only active assignments, classes, and students
@@ -199,11 +199,9 @@ usage are described in [setup.md](./setup.md#parent-sms-notifications).
 
 ## Local mobile development
 
-- macOS defaults to `http://127.0.0.1:8000/api/v1`.
-- The Android emulator defaults to `http://10.0.2.2:8000/api/v1`.
-- For a physical Android device, use the Mac's reachable LAN address with
-  `--dart-define=API_BASE_URL=http://<mac-lan-ip>:8000/api/v1`, start Django
-  listening on `0.0.0.0:8000`, and include that LAN address in
-  `DJANGO_ALLOWED_HOSTS`. Android cleartext HTTP is enabled only in the debug
-  manifest. macOS network-client access is enabled for both debug and release
-  app targets.
+The app defaults to `http://127.0.0.1:8000/api/v1`. Keep Django bound to
+`127.0.0.1:8000`. For Android over USB, enable USB debugging and run
+`adb reverse tcp:8000 tcp:8000`; then use that loopback API URL. Never bind this
+no-login configuration to `0.0.0.0` or a LAN address. See [setup.md](./setup.md)
+for the complete local workflow. Remote or cloud use requires a separately
+designed authentication and authorization flow before deployment.
