@@ -529,3 +529,148 @@ class AttendanceRecordApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(AttendanceRecord.objects.count(), 1)
         self.assertEqual(AttendanceRecord.objects.get().pk, existing_record.pk)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_multi_period_attendance_allows_different_periods_and_blocks_same_period_duplicates(
+        self,
+    ):
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+
+        period_1 = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "subject": self.subject.pk,
+                "date": "2026-09-15",
+                "period": 1,
+                "records": [{"student": self.student.pk, "status": "present"}],
+            },
+            format="json",
+            **meta,
+        )
+        period_2 = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "subject": self.subject.pk,
+                "date": "2026-09-15",
+                "period": 2,
+                "records": [{"student": self.student.pk, "status": "absent"}],
+            },
+            format="json",
+            **meta,
+        )
+        duplicate_period_2 = self.client.post(
+            "/api/v1/attendance/records/batch/",
+            {
+                "assignment": self.assignment.pk,
+                "date": "2026-09-15",
+                "period": 2,
+                "records": [{"student": self.student.pk, "status": "present"}],
+            },
+            format="json",
+            **meta,
+        )
+        invalid_period = self.client.post(
+            self.url,
+            {
+                "subject": self.subject.pk,
+                "student": self.student.pk,
+                "date": "2026-09-15",
+                "period": 13,
+                "status": "present",
+            },
+            format="json",
+            **meta,
+        )
+
+        self.assertEqual(period_1.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(period_1.data[0]["period"], 1)
+        self.assertEqual(period_1.data[0]["subject_id"], self.subject.pk)
+        self.assertEqual(period_2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(period_2.data[0]["period"], 2)
+        self.assertEqual(duplicate_period_2.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(invalid_period.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(AttendanceRecord.objects.count(), 2)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_attendance_records_and_audit_support_subject_student_period_and_date_filters(
+        self,
+    ):
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+        second_student = Student.objects.create(
+            student_id="STU-1002",
+            class_section=self.class_section,
+            roll_number="02",
+            full_name="Student Two",
+        )
+        StudentSubjectEnrollment.objects.create(
+            student=second_student, subject=self.subject
+        )
+
+        first = self.client.post(
+            self.url,
+            {
+                "subject": self.subject.pk,
+                "student": self.student.pk,
+                "date": "2026-09-15",
+                "period": 1,
+                "status": "present",
+            },
+            format="json",
+            **meta,
+        )
+        second = self.client.post(
+            self.url,
+            {
+                "subject": self.subject.pk,
+                "student": second_student.pk,
+                "date": "2026-09-16",
+                "period": 3,
+                "status": "absent",
+            },
+            format="json",
+            **meta,
+        )
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
+
+        by_period = self.client.get(self.url, {"period": 3}, **meta)
+        by_range = self.client.get(
+            self.url,
+            {
+                "subject": self.subject.pk,
+                "date_from": "2026-09-15",
+                "date_to": "2026-09-15",
+            },
+            **meta,
+        )
+        invalid_range = self.client.get(
+            self.url,
+            {"date_from": "2026-09-20", "date_to": "2026-09-10"},
+            **meta,
+        )
+
+        self.assertEqual([r["id"] for r in by_period.data], [second.data["id"]])
+        self.assertEqual([r["id"] for r in by_range.data], [first.data["id"]])
+        self.assertEqual(invalid_range.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Delete second record and verify audit filters still match its snapshot
+        self.client.delete(f"{self.url}{second.data['id']}/", **meta)
+        audit_by_period = self.client.get(
+            "/api/v1/attendance/audit/",
+            {"student": second_student.pk, "period": 3, "action": "deleted"},
+            **meta,
+        )
+        audit_by_date = self.client.get(
+            "/api/v1/attendance/audit/",
+            {
+                "subject": self.subject.pk,
+                "date_from": "2026-09-16",
+                "date_to": "2026-09-16",
+            },
+            **meta,
+        )
+
+        self.assertEqual(audit_by_period.status_code, status.HTTP_200_OK)
+        self.assertEqual(audit_by_period.data["count"], 1)
+        self.assertEqual(audit_by_period.data["results"][0]["old_values"]["period"], 3)
+        self.assertEqual(audit_by_date.data["count"], 2)
