@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/academics/academic_setup_screen.dart';
+import '../features/academics/class_management_screen.dart';
+import '../features/academics/department_management_screen.dart';
+import '../features/academics/subject_management_screen.dart';
+import '../features/academics/term_management_screen.dart';
 import '../features/attendance/presentation/attendance_audit_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/notifications/presentation/sms_history_screen.dart';
@@ -24,6 +29,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/students/add',
         builder: (context, state) =>
             const StudentManagementScreen(startInCreateMode: true),
+      ),
+      GoRoute(
+        path: '/setup',
+        builder: (context, state) => const AcademicSetupScreen(),
+      ),
+      GoRoute(
+        path: '/setup/departments',
+        builder: (context, state) =>
+            const DepartmentManagementScreen(localSetup: true),
+      ),
+      GoRoute(
+        path: '/setup/calendar',
+        builder: (context, state) =>
+            const TermManagementScreen(localSetup: true),
+      ),
+      GoRoute(
+        path: '/setup/classes',
+        builder: (context, state) =>
+            const ClassManagementScreen(localSetup: true),
+      ),
+      GoRoute(
+        path: '/setup/subjects',
+        builder: (context, state) =>
+            const SubjectManagementScreen(localSetup: true),
       ),
       GoRoute(
         path: '/attendance-audit',
