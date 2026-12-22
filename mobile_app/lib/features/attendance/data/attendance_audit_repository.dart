@@ -58,11 +58,25 @@ class AttendanceAuditRepository {
 
   final Dio _dio;
 
-  Future<AttendanceAuditPage> getEvents({int page = 1}) async {
+  Future<AttendanceAuditPage> getEvents({
+    int page = 1,
+    String? action,
+    int? period,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  }) async {
     try {
+      final params = <String, Object>{
+        'page': page,
+        'page_size': 100,
+        if (action != null && action.isNotEmpty) 'action': action,
+        if (period != null) 'period': period,
+        if (dateFrom != null) 'date_from': _isoDate(dateFrom),
+        if (dateTo != null) 'date_to': _isoDate(dateTo),
+      };
       final response = await _dio.get<Object?>(
         '/attendance/audit/',
-        queryParameters: {'page': page, 'page_size': 100},
+        queryParameters: params,
       );
       final body = _asMap(response.data);
       return AttendanceAuditPage(
@@ -76,6 +90,11 @@ class AttendanceAuditRepository {
       throw ApiException.fromDio(error);
     }
   }
+
+  static String _isoDate(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
 }
 
 int _asInt(Object? value) => value is int ? value : int.tryParse('$value') ?? 0;
