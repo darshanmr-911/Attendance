@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../attendance/data/attendance_repository.dart';
+import '../authentication/application/auth_controller.dart';
 import '../notifications/data/sms_notification_repository.dart';
 import 'dashboard_controller.dart';
 import 'dashboard_summary_card.dart';
@@ -41,11 +43,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final assignments = ref.watch(teachingAssignmentsProvider);
     final health = ref.watch(backendHealthProvider);
     final summary = ref.watch(dashboardSummaryProvider);
+    final requiresAuth = ref.watch(requiresAuthenticationProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
         actions: [
           const ThemeModeAction(),
+          if (requiresAuth)
+            IconButton(
+              key: const Key('dashboard-logout'),
+              tooltip: 'Log out',
+              onPressed: () async {
+                try {
+                  await ref.read(authControllerProvider.notifier).logout();
+                } catch (error) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error.toString())),
+                  );
+                }
+              },
+              icon: const Icon(Icons.logout),
+            ),
           PopupMenuButton<String>(
             key: const Key('staff-tools-menu'),
             tooltip: 'More',
