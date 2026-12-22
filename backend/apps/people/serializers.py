@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.authentication.models import User
 from apps.academics.models import ClassSection
 
-from .models import Student, StudentSubjectEnrollment, TeacherProfile
+from .models import Student, StudentGuardian, StudentSubjectEnrollment, TeacherProfile
 
 
 class TeacherProfileSerializer(serializers.ModelSerializer):
@@ -91,13 +91,39 @@ class TeacherProfileSerializer(serializers.ModelSerializer):
         return instance
 
 
+class StudentGuardianSerializer(serializers.ModelSerializer):
+    id = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = StudentGuardian
+        fields = ("id", "name", "relationship", "phone", "is_primary")
+        read_only_fields = ("id",)
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Guardian name is required.")
+        return value
+
+    def validate_relationship(self, value):
+        return value.strip()
+
+    def validate_phone(self, value):
+        normalized = _normalize_student_phone(value)
+        if not normalized:
+            raise serializers.ValidationError("Guardian phone number is required.")
+        return normalized
+
+
 class StudentSerializer(serializers.ModelSerializer):
+    guardians = StudentGuardianSerializer(many=True, required=False)
+
     class Meta:
         model = Student
         fields = (
             "id", "student_id", "class_section", "roll_number", "full_name", "email",
             "phone", "guardian_name", "guardian_phone", "additional_guardian_phone",
-            "admission_date", "is_active", "created_at", "updated_at"
+            "guardians", "admission_date", "is_active", "created_at", "updated_at"
         )
         read_only_fields = ("id", "created_at", "updated_at")
 
@@ -120,6 +146,43 @@ class StudentSerializer(serializers.ModelSerializer):
         return _normalize_student_phone(value)
 
     def validate(self, attrs):
+        if "guardians" in attrs:
+            guardians = attrs["guardians"]
+            if not guardians:
+                raise serializers.ValidationError(
+                    {"guardians": "At least one guardian contact is required."}
+                )
+            seen_phones = set()
+            for item in guardians:
+                if item["phone"] in seen_phones:
+                    raise serializers.ValidationError(
+                        {"guardians": "Each guardian must have a distinct phone number."}
+                    )
+                seen_phones.add(item["phone"])
+
+            primary_index = next(
+                (idx for idx, item in enumerate(guardians) if item.get("is_primary")),
+                0,
+            )
+            ordered_indices = [primary_index] + [
+                idx for idx in range(len(guardians)) if idx != primary_index
+            ]
+            ordered_guardians = [
+                {
+                    "name": guardians[idx]["name"],
+                    "relationship": guardians[idx].get("relationship", ""),
+                    "phone": guardians[idx]["phone"],
+                    "is_primary": pos == 0,
+                }
+                for pos, idx in enumerate(ordered_indices)
+            ]
+            attrs["guardians"] = ordered_guardians
+            attrs["guardian_name"] = ordered_guardians[0]["name"]
+            attrs["guardian_phone"] = ordered_guardians[0]["phone"]
+            attrs["additional_guardian_phone"] = (
+                ordered_guardians[1]["phone"] if len(ordered_guardians) > 1 else ""
+            )
+
         if self.instance is None:
             missing = {
                 field: "This field is required."
@@ -171,6 +234,105 @@ class StudentSerializer(serializers.ModelSerializer):
                 )
         return attrs
 
+    @transaction.atomic
+    def create(self, validated_data):
+        guardians_data = validated_data.pop("guardians", None)
+        student = super().create(validated_data)
+        if guardians_data is not None:
+            self._replace_guardians(student, guardians_data)
+        else:
+            self._sync_guardians_from_legacy_fields(student)
+        return student
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        guardians_data = validated_data.pop("guardians", None)
+        legacy_touched = any(
+            field in validated_data
+            for field in ("guardian_name", "guardian_phone", "additional_guardian_phone")
+        )
+        student = super().update(instance, validated_data)
+        if guardians_data is not None:
+            self._replace_guardians(student, guardians_data)
+        elif legacy_touched:
+            self._sync_guardians_from_legacy_fields(student)
+        return student
+
+    @staticmethod
+    def _replace_guardians(student, guardians_data):
+        student.guardians.all().delete()
+        StudentGuardian.objects.bulk_create(
+            [
+                StudentGuardian(
+                    student=student,
+                    name=item["name"],
+                    relationship=item.get("relationship", ""),
+                    phone=item["phone"],
+                    is_primary=item.get("is_primary", index == 0),
+                )
+                for index, item in enumerate(guardians_data)
+            ]
+        )
+        if hasattr(student, "_prefetched_objects_cache"):
+            student._prefetched_objects_cache.pop("guardians", None)
+
+    @staticmethod
+    def _sync_guardians_from_legacy_fields(student):
+        existing = list(student.guardians.order_by("-is_primary", "id"))
+        extra_guardians = [
+            guardian
+            for guardian in existing[2:]
+            if guardian.phone not in {student.guardian_phone, student.additional_guardian_phone}
+        ]
+        new_rows = []
+        if student.guardian_phone:
+            new_rows.append(
+                StudentGuardian(
+                    student=student,
+                    name=student.guardian_name or (existing[0].name if existing else "Guardian"),
+                    relationship=existing[0].relationship if existing else "",
+                    phone=student.guardian_phone,
+                    is_primary=True,
+                )
+            )
+        if (
+            student.additional_guardian_phone
+            and student.additional_guardian_phone != student.guardian_phone
+        ):
+            secondary_name = (
+                existing[1].name
+                if len(existing) > 1
+                else (
+                    f"{student.guardian_name} (Additional)"
+                    if student.guardian_name
+                    else "Additional Guardian"
+                )
+            )
+            new_rows.append(
+                StudentGuardian(
+                    student=student,
+                    name=secondary_name,
+                    relationship=existing[1].relationship if len(existing) > 1 else "",
+                    phone=student.additional_guardian_phone,
+                    is_primary=not bool(new_rows),
+                )
+            )
+        for extra in extra_guardians:
+            new_rows.append(
+                StudentGuardian(
+                    student=student,
+                    name=extra.name,
+                    relationship=extra.relationship,
+                    phone=extra.phone,
+                    is_primary=False,
+                )
+            )
+        student.guardians.all().delete()
+        if new_rows:
+            StudentGuardian.objects.bulk_create(new_rows)
+        if hasattr(student, "_prefetched_objects_cache"):
+            student._prefetched_objects_cache.pop("guardians", None)
+
 
 def _normalize_student_phone(value):
     value = re.sub(r"[\s().-]", "", value)
@@ -179,13 +341,6 @@ def _normalize_student_phone(value):
             "Enter a valid phone number in international format, such as +919876543210."
         )
     return value
-
-
-class TeacherStudentRosterSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Student
-        fields = ("id", "student_id", "class_section", "roll_number", "full_name", "is_active")
-        read_only_fields = fields
 
 
 class StudentSubjectEnrollmentSerializer(serializers.ModelSerializer):
