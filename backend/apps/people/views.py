@@ -1,5 +1,6 @@
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, ProtectedError
+from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiTypes,
@@ -7,11 +8,13 @@ from drf_spectacular.utils import (
     extend_schema_view,
 )
 from rest_framework.exceptions import ValidationError
+from rest_framework.filters import SearchFilter
 from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
 from apps.authentication.permissions import (
     IsHOD,
+    IsHODOrLocalSingleTeacher,
     IsHODOrTeacher,
     is_local_single_teacher,
 )
@@ -49,6 +52,14 @@ class TeacherProfileViewSet(ModelViewSet):
         )
         return [permission_class()]
 
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError:
+            instance.is_active = False
+            instance.save(update_fields=("is_active", "updated_at"))
+
 
 @extend_schema_view(
     list=extend_schema(
@@ -58,11 +69,17 @@ class TeacherProfileViewSet(ModelViewSet):
     )
 )
 class StudentViewSet(ModelViewSet):
-    queryset = Student.objects.select_related(
-        "class_section", "class_section__department", "class_section__academic_year"
-    ).all()
+    queryset = (
+        Student.objects.select_related(
+            "class_section", "class_section__department", "class_section__academic_year"
+        )
+        .prefetch_related("guardians")
+        .all()
+    )
     serializer_class = StudentSerializer
+    filter_backends = (DjangoFilterBackend, SearchFilter)
     filterset_fields = ("class_section", "class_section__department", "is_active")
+    search_fields = ("full_name", "student_id", "roll_number")
 
     def get_permissions(self):
         return [IsHODOrTeacher()]
@@ -189,5 +206,9 @@ class StudentSubjectEnrollmentViewSet(ModelViewSet):
         return queryset.none()
 
     def get_permissions(self):
-        permission_class = IsHOD if self.action in {"create", "update", "partial_update", "destroy"} else IsHODOrTeacher
+        permission_class = (
+            IsHODOrLocalSingleTeacher
+            if self.action in {"create", "update", "partial_update", "destroy"}
+            else IsHODOrTeacher
+        )
         return [permission_class()]
