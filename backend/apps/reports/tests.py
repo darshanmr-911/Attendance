@@ -347,6 +347,49 @@ class AttendanceReportApiTests(APITestCase):
         self.assertEqual(student_response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(anonymous_response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_reports_and_summaries_track_multiple_periods_on_same_day(self):
+        AttendanceRecord.objects.create(
+            assignment=self.assignment,
+            student=self.student,
+            date=date(2026, 9, 15),
+            period=2,
+            status="absent",
+        )
+        self.client.force_authenticate(self.teacher_user)
+
+        period_2_report = self.client.get(self.url, {"period": 2})
+        self.assertEqual(period_2_report.status_code, status.HTTP_200_OK)
+        self.assertEqual(period_2_report.data["count"], 1)
+        self.assertEqual(period_2_report.data["results"][0]["period"], 2)
+        self.assertEqual(period_2_report.data["results"][0]["status"], "absent")
+
+        period_summary = self.client.get(
+            "/api/v1/reports/attendance/summary/", {"group_by": "period"}
+        )
+        self.assertEqual(period_summary.status_code, status.HTTP_200_OK)
+        self.assertEqual(period_summary.data["count"], 2)
+        self.assertEqual(period_summary.data["results"][0]["period"], 1)
+        self.assertEqual(
+            period_summary.data["results"][0]["attendance_percentage"], 100.0
+        )
+        self.assertEqual(period_summary.data["results"][1]["period"], 2)
+        self.assertEqual(
+            period_summary.data["results"][1]["attendance_percentage"], 0.0
+        )
+
+        student_summary = self.client.get(
+            "/api/v1/reports/attendance/summary/", {"group_by": "student"}
+        )
+        self.assertEqual(student_summary.status_code, status.HTTP_200_OK)
+        self.assertEqual(student_summary.data["results"][0]["student_pk"], self.student.pk)
+        self.assertEqual(student_summary.data["results"][0]["total"], 2)
+        self.assertEqual(
+            student_summary.data["results"][0]["attendance_percentage"], 50.0
+        )
+
+        invalid_period = self.client.get(self.url, {"period": 99})
+        self.assertEqual(invalid_period.status_code, status.HTTP_400_BAD_REQUEST)
+
 
 class PdfExportTests(SimpleTestCase):
     def test_pdf_repeats_title_filters_and_columns_on_new_pages(self):
