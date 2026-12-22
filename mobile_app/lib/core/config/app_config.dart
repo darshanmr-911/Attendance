@@ -1,9 +1,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const _configuredApiBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-  );
+  static const _configuredApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   static final apiBaseUrl = _configuredApiBaseUrl.isNotEmpty
       ? _configuredApiBaseUrl
