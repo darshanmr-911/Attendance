@@ -1,11 +1,12 @@
+from django.db.models import ProtectedError
 from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ModelViewSet
 
 from apps.authentication.models import User
 from apps.authentication.permissions import (
-    IsHOD,
+    IsHODOrLocalSingleTeacher,
     IsHODOrTeacher,
-    IsSuperUser,
+    IsSuperUserOrLocalSingleTeacher,
     is_local_single_teacher,
 )
 
@@ -22,10 +23,27 @@ from .serializers import (
 class HODManagedViewSet(ModelViewSet):
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy"}:
-            permission_classes = (IsHOD,)
+            permission_classes = (IsHODOrLocalSingleTeacher,)
         else:
             permission_classes = (IsHODOrTeacher,)
         return [permission() for permission in permission_classes]
+
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError:
+            if hasattr(instance, "is_active"):
+                instance.is_active = False
+                instance.save(update_fields=("is_active", "updated_at"))
+                return
+            raise ValidationError(
+                {
+                    "detail": (
+                        "This record is referenced by existing classes or subjects "
+                        "and cannot be deleted."
+                    )
+                }
+            )
 
 
 class DepartmentViewSet(HODManagedViewSet):
@@ -34,9 +52,9 @@ class DepartmentViewSet(HODManagedViewSet):
 
     def get_permissions(self):
         if self.action == "create":
-            permission_classes = (IsSuperUser,)
+            permission_classes = (IsSuperUserOrLocalSingleTeacher,)
         elif self.action in {"update", "partial_update", "destroy"}:
-            permission_classes = (IsHOD,)
+            permission_classes = (IsHODOrLocalSingleTeacher,)
         else:
             permission_classes = (IsHODOrTeacher,)
         return [permission() for permission in permission_classes]
