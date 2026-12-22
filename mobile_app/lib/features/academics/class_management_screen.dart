@@ -6,7 +6,9 @@ import '../authentication/data/auth_repository.dart';
 import 'class_management_repository.dart';
 
 class ClassManagementScreen extends ConsumerStatefulWidget {
-  const ClassManagementScreen({super.key});
+  const ClassManagementScreen({super.key, this.localSetup = false});
+
+  final bool localSetup;
 
   @override
   ConsumerState<ClassManagementScreen> createState() =>
@@ -19,12 +21,13 @@ class _ClassManagementScreenState extends ConsumerState<ClassManagementScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(authenticatedProfileProvider);
-    final classes = profile.asData?.value.role == 'hod'
+    final canManage = widget.localSetup || profile.asData?.value.role == 'hod';
+    final classes = canManage
         ? ref.watch(managedClassSectionsProvider)
         : const AsyncValue<List<ManagedClassSection>>.loading();
     return Scaffold(
       appBar: AppBar(title: const Text('Classes and sections')),
-      floatingActionButton: profile.asData?.value.role == 'hod'
+      floatingActionButton: canManage
           ? FloatingActionButton.extended(
               key: const Key('class-add'),
               onPressed: _createClass,
@@ -37,7 +40,7 @@ class _ClassManagementScreenState extends ConsumerState<ClassManagementScreen> {
         error: (error, stackTrace) =>
             Center(child: Text('Profile unavailable: $error')),
         data: (user) {
-          if (user.role != 'hod') {
+          if (!widget.localSetup && user.role != 'hod') {
             return const Center(
               child: Text('Class management is available to HOD users.'),
             );
