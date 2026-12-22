@@ -2,16 +2,16 @@
 
 ![AttendAlert CI](https://github.com/darshanmr-911/Attendance/actions/workflows/ci.yml/badge.svg?branch=main)
 
-AttendAlert is a private, single-teacher attendance tool with a Flutter application and Django REST API. The mobile app opens directly to the dashboard. Local development uses a synthetic teacher identity only for requests received over loopback; the API does not expose student or guardian data to LAN clients. The production API remains authenticated, and the no-login mobile app is not intended for remote or cloud deployment.
+AttendAlert is a college attendance management platform with a Flutter mobile application and a Django REST Framework API. In production (HTTPS), multiple HODs and teachers sign in with email/password JWT authentication against a PostgreSQL-backed Django deployment, with encrypted mobile token storage, automatic token refresh, department/assignment data isolation, and Twilio parent SMS alerts. For private local development on `127.0.0.1`, loopback-only single-teacher mode opens directly to the dashboard without requiring a local database server.
 
 ## Technology
 
-- **Mobile:** Flutter, Dart, Material 3, Riverpod, Dio, GoRouter
-- **Backend:** Python, Django, Django REST Framework, PostgreSQL, Simple JWT, django-filter, drf-spectacular
+- **Mobile:** Flutter, Dart, Material 3 (`material_ui`), Riverpod, Dio, GoRouter, `flutter_secure_storage`
+- **Backend:** Python, Django, Django REST Framework, PostgreSQL (`DATABASE_URL` / `psycopg`), Simple JWT, WhiteNoise, Gunicorn, `django-filter`, `drf-spectacular`, Twilio REST API
 
 ## Android APK Download
 
-Download the latest Android release of AttendAlert.
+Download the latest signed Android release of **AttendAlert (`v1.0.0`)**:
 
 <p align="center">
   <a href="https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk">
@@ -19,15 +19,28 @@ Download the latest Android release of AttendAlert.
   </a>
 </p>
 
-**Installation instructions:**
+- **Direct download link:** `https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk`
+- **Current version:** `v1.0.0` (`1.0.0+1`, package `com.attendalert.attend_alert`)
 
-1. Open the APK download link on your Android phone.
+**App requirements:**
+- Android 7.0 (API 24) or newer (`arm64-v8a`, `armeabi-v7a`, or `x86_64`)
+- Active internet connection to reach the HTTPS AttendAlert production API
+- Staff account (HOD or Teacher) provisioned by your college administrator
+
+**Installation steps:**
+1. Open the APK download link above on your Android phone.
 2. Download `app-release.apk`.
-3. Open the downloaded file.
-4. Allow installation from this source if Android requests permission.
-5. Tap **Install** and launch AttendAlert.
+3. Open the downloaded APK from your browser downloads or Files app.
+4. If prompted by Android, enable **Install unknown apps** for your browser/file manager.
+5. Tap **Install**, open **AttendAlert**, and sign in with your staff email and password.
 
-**Note:** AttendAlert requires a reachable backend API for server-dependent features. Public use requires deploying the Django backend and configuring the app with the production API URL.
+**Production backend connection:**
+- Release builds enforce HTTPS (`kReleaseMode` rejects cleartext HTTP) and connect to the configured production API (`--dart-define=API_BASE_URL=https://<your-render-service>.onrender.com`, defaulting to `https://attendalert-api.onrender.com/api/v1`).
+- Backend health check: `GET /api/v1/health/` (`{"status": "healthy", "application": "AttendAlert"}`).
+
+**v1.0.0 Release Notes:**
+- Multi-user email/password JWT login, automatic refresh-token rotation, encrypted on-device token storage, and server-side logout blacklisting.
+- Department-scoped HOD and assignment-scoped teacher access across academic setup, student/guardian management, period-wise attendance entry/correction, shortage analytics, immutable audit logs, Twilio parent SMS alerts with retry history, and CSV/XLSX/PDF report exports.
 
 ## Project layout
 
@@ -45,6 +58,7 @@ AttendAlert/
 │   │   └── people/
 │   ├── config/
 │   │   └── settings/
+│   ├── build.sh
 │   ├── manage.py
 │   ├── requirements.txt
 │   └── .env.example
@@ -55,6 +69,7 @@ AttendAlert/
 ├── mobile_app/
 │   ├── lib/
 │   └── test/
+├── render.yaml
 └── .gitignore
 ```
 
