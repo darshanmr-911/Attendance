@@ -9,6 +9,22 @@ AttendAlert is a college attendance management platform in active development. T
 - **Mobile:** Flutter, Dart, Material 3, Riverpod, Dio, GoRouter, secure storage
 - **Backend:** Python, Django, Django REST Framework, PostgreSQL, Simple JWT, django-filter, drf-spectacular
 
+## Android APK Download
+
+Download and install the AttendAlert Android application.
+
+**[Download AttendAlert APK](https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk)**
+
+### Installation
+
+1. Download the APK using the link above.
+2. Open the downloaded APK on your Android phone.
+3. Allow installation from this source if Android requests permission.
+4. Tap **Install**.
+5. Open AttendAlert.
+
+**Note:** The APK requires a reachable backend API to use server-dependent features. The backend must be deployed and configured with a production API URL for public users.
+
 ## Project layout
 
 ```text
