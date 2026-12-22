@@ -70,7 +70,7 @@ class AttendanceAuditRepository {
         'page': page,
         'page_size': 100,
         if (action != null && action.isNotEmpty) 'action': action,
-        if (period != null) 'period': period,
+        'period': ?period,
         if (dateFrom != null) 'date_from': _isoDate(dateFrom),
         if (dateTo != null) 'date_to': _isoDate(dateTo),
       };
