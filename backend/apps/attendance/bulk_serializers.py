@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.academics.models import ClassSection, Subject
 from apps.assignments.models import TeachingAssignment
 from apps.people.models import Student, StudentSubjectEnrollment
 
@@ -13,16 +14,63 @@ class AttendanceBatchItemSerializer(serializers.Serializer):
 
 
 class AttendanceBatchSerializer(serializers.Serializer):
-    assignment = serializers.PrimaryKeyRelatedField(queryset=TeachingAssignment.objects.all())
+    assignment = serializers.PrimaryKeyRelatedField(
+        queryset=TeachingAssignment.objects.all(),
+        required=False,
+    )
+    subject = serializers.PrimaryKeyRelatedField(
+        queryset=Subject.objects.all(),
+        required=False,
+        write_only=True,
+    )
+    class_section = serializers.PrimaryKeyRelatedField(
+        queryset=ClassSection.objects.all(),
+        required=False,
+        write_only=True,
+    )
     date = serializers.DateField()
+    period = serializers.IntegerField(
+        min_value=AttendanceRecord.MIN_PERIOD,
+        max_value=AttendanceRecord.MAX_PERIOD,
+        required=False,
+        default=1,
+    )
     records = AttendanceBatchItemSerializer(many=True, allow_empty=False)
 
     def validate(self, attrs):
-        assignment = attrs["assignment"]
+        assignment = attrs.get("assignment")
+        subject = attrs.pop("subject", None)
+        class_section = attrs.pop("class_section", None)
         attendance_date = attrs["date"]
+        attendance_period = attrs.get("period", 1)
         records = attrs["records"]
         errors = {}
         record_errors = {}
+
+        if assignment is None:
+            if subject is None:
+                errors["assignment"] = "Provide either assignment or subject."
+                raise serializers.ValidationError(errors)
+            inferred_class_id = (
+                class_section.pk
+                if class_section is not None
+                else records[0]["student"].class_section_id
+            )
+            assignment = TeachingAssignment.objects.filter(
+                class_section_id=inferred_class_id,
+                subject=subject,
+                is_active=True,
+            ).first()
+            if assignment is None:
+                errors["subject"] = (
+                    "No active class-subject offering exists for the selected subject and class."
+                )
+                raise serializers.ValidationError(errors)
+            attrs["assignment"] = assignment
+        elif subject is not None and assignment.subject_id != subject.pk:
+            errors["subject"] = "Selected subject does not match the assignment."
+            raise serializers.ValidationError(errors)
+
         if not assignment.is_active:
             errors["assignment"] = "Attendance can only be recorded for an active assignment."
         if not assignment.class_section.is_active:
@@ -54,11 +102,14 @@ class AttendanceBatchSerializer(serializers.Serializer):
                 }
 
         already_recorded = AttendanceRecord.objects.filter(
-            assignment=assignment, date=attendance_date, student_id__in=student_ids
+            assignment=assignment,
+            date=attendance_date,
+            period=attendance_period,
+            student_id__in=student_ids,
         ).exists()
         if already_recorded:
             record_errors["non_field_errors"] = [
-                "Attendance already exists for one or more students on this date."
+                "Attendance already exists for one or more students on this date and period."
             ]
         if record_errors:
             errors["records"] = record_errors
