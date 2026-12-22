@@ -114,6 +114,12 @@ void main() {
       find.text('No class-subject offerings are configured yet.'),
       findsOneWidget,
     );
+    expect(find.byKey(const Key('dashboard-class-setup')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('dashboard-class-setup')));
+    await tester.pumpAndSettle();
+    expect(find.text('Class setup'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('dashboard-students')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('student-search')), findsOneWidget);
@@ -274,9 +280,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWith((ref) => dio),
-        ],
+        overrides: [apiClientProvider.overrideWith((ref) => dio)],
         child: const AttendAlertApp(),
       ),
     );
@@ -316,6 +320,8 @@ void main() {
 
     expect(records.single['status'], 'present');
     expect(find.text('Attendance saved.'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
     expect(
       find.text('No students are below the attendance threshold.'),
       findsOneWidget,
