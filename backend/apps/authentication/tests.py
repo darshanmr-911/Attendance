@@ -221,6 +221,34 @@ class AuthenticationApiTests(APITestCase):
         self.assertFalse(User.objects.filter(email=response.data["email"]).exists())
 
     @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_jwt_bearer_token_takes_precedence_over_local_teacher_mode(self):
+        login = self.client.post(
+            "/api/v1/auth/login/",
+            {"email": self.user.email, "password": self.password},
+            format="json",
+            REMOTE_ADDR="127.0.0.1",
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(login.status_code, status.HTTP_200_OK)
+
+        headers = {
+            "REMOTE_ADDR": "127.0.0.1",
+            "HTTP_HOST": "127.0.0.1",
+            "HTTP_AUTHORIZATION": f"Bearer {login.data['access']}",
+        }
+        profile = self.client.get("/api/v1/auth/profile/", **headers)
+        self.assertEqual(profile.status_code, status.HTTP_200_OK)
+        self.assertEqual(profile.data["email"], self.user.email)
+
+        logout = self.client.post(
+            "/api/v1/auth/logout/",
+            {"refresh": login.data["refresh"]},
+            format="json",
+            **headers,
+        )
+        self.assertEqual(logout.status_code, status.HTTP_205_RESET_CONTENT)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
     def test_local_teacher_api_rejects_non_loopback_clients(self):
         response = self.client.get(
             "/api/v1/people/students/",
