@@ -2,11 +2,11 @@
 
 ![AttendAlert CI](https://github.com/darshanmr-911/Attendance/actions/workflows/ci.yml/badge.svg?branch=main)
 
-AttendAlert is a college attendance management platform in active development. The current implementation includes a Flutter mobile application, a Django REST API, PostgreSQL-ready configuration, email-based JWT authentication, department-scoped HOD and assignment-scoped teacher access, academic setup, student and teacher APIs, attendance entry and shortage APIs, CSV/XLSX/PDF attendance exports, and configurable parent SMS notifications through Twilio.
+AttendAlert is a private, single-teacher attendance tool with a Flutter application and Django REST API. The mobile app opens directly to the dashboard. Local development uses a synthetic teacher identity only for requests received over loopback; the API does not expose student or guardian data to LAN clients. The production API remains authenticated, and the no-login mobile app is not intended for remote or cloud deployment.
 
 ## Technology
 
-- **Mobile:** Flutter, Dart, Material 3, Riverpod, Dio, GoRouter, secure storage
+- **Mobile:** Flutter, Dart, Material 3, Riverpod, Dio, GoRouter
 - **Backend:** Python, Django, Django REST Framework, PostgreSQL, Simple JWT, django-filter, drf-spectacular
 
 ## Android APK Download
@@ -64,26 +64,25 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 
 ## Current implementation
 
-- Public unauthenticated landing dashboard with clearly labeled sample statistics and activity; administrative routes and student records remain authenticated
+- Direct-to-dashboard private single-teacher use with student/class totals, attendance summary, student registration/list, attendance entry, and history shortcuts
 - Material 3 light and dark themes with a persisted user preference and in-app toggle
 - Health check and OpenAPI/Swagger documentation
-- UUID-based custom user model and email/password authentication
-- JWT login, refresh, logout (refresh-token blacklist), and profile endpoints
-- Department-scoped HOD and assignment-scoped teacher permissions across management, attendance, dashboard, audit, and report APIs
+- Loopback-only local single-teacher API access in development; production APIs remain JWT-protected
+- Existing role and account models retained for compatibility with stored attendance and assignment data
 - Department, academic year, semester, class/section, and subject management APIs
-- Department-scoped HOD student records and teacher account/profile management
-- HOD-managed teaching assignments with teacher-scoped class rosters
+- Student registration with USN duplicate checks, normalized E.164 student/guardian contact fields, and optional additional guardian contact
+- Class/subject attendance options reuse existing offering records without requiring or exposing teacher assignment management in the app
 - Daily and atomic bulk attendance APIs with teacher scoping and shortage analytics
 - Filtered attendance reports with teacher-scoped JSON, CSV, XLSX, and PDF exports
 - Grouped daily, monthly, student, subject, class, and department attendance summaries
 - Flutter attendance reports with date filters, grouped summaries, CSV clipboard export, and PDF/XLSX sharing
 - Immutable attendance audit history for individual and batch writes, with HOD-wide and teacher-own-action access
 - Role-scoped aggregate dashboard summaries with recent daily activity and 12-month attendance trends in the API and Flutter dashboard
-- Configurable Twilio parent SMS alerts for absence and attendance shortage, with idempotent history and bounded retries
-- HOD and teacher Flutter access to scoped parent SMS delivery history
-- Responsive dashboard navigation groups attendance history, SMS history, reports, and HOD management links in a single menu
+- Configurable Twilio parent SMS alerts on attendance submission for each distinct guardian number, plus attendance-shortage notifications, idempotent history, and bounded retries
+- Local-only parent SMS delivery history
+- Responsive dashboard navigation groups student records, attendance history, SMS history, and reports without teacher/HOD management screens
 - Student/subject enrollment management and enrollment-aware attendance rosters
-- Flutter login form, secure token storage, role-aware dashboard, HOD student/teacher/academic setup and assignment management, class attendance entry/correction, shortage review, and attendance history
+- Flutter direct-to-dashboard flow, student contact management, class attendance entry/correction, shortage review, and attendance history. Existing class and subject setup is retained; the app has no staff login, teacher registration, or teacher-assignment screen.
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for implementation status and remaining operational work. SMS sends remain disabled until credentials are configured; production use still requires deployment safeguards.
 
