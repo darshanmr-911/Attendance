@@ -1,5 +1,5 @@
 import django_filters
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils.dateparse import parse_date
 from rest_framework import serializers
@@ -162,14 +162,23 @@ class AttendanceRecordViewSet(ModelViewSet):
                     raise PermissionDenied("Teachers can only mark attendance for their own assignments.")
                 if not assignment.teacher.is_active:
                     raise PermissionDenied("Inactive teachers cannot mark attendance.")
-        with transaction.atomic():
-            record = serializer.save()
-            event = record_attendance_event(
-                record=record,
-                actor=user,
-                action=AttendanceAuditEvent.Action.CREATED,
-            )
-            queue_attendance_notification(record, submission_id=event.pk)
+        try:
+            with transaction.atomic():
+                record = serializer.save()
+                event = record_attendance_event(
+                    record=record,
+                    actor=user,
+                    action=AttendanceAuditEvent.Action.CREATED,
+                )
+                queue_attendance_notification(record, submission_id=event.pk)
+        except IntegrityError as exc:
+            raise ValidationError(
+                {
+                    "non_field_errors": [
+                        "Attendance already exists for this student, assignment, date, and period."
+                    ]
+                }
+            ) from exc
 
     def perform_update(self, serializer):
         user = self.request.user
