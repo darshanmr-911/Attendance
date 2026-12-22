@@ -66,6 +66,7 @@ class AttendanceBatchView(APIView):
                         assignment=assignment,
                         student=item["student"],
                         date=batch["date"],
+                        period=batch["period"],
                         status=item["status"],
                         note=item.get("note", ""),
                     )
