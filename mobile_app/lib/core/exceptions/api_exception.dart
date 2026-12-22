@@ -20,22 +20,9 @@ class ApiException implements Exception {
     }
 
     if (data is Map) {
-      final detail = data['detail'];
-      if (detail is String && detail.isNotEmpty) {
-        return ApiException(detail, statusCode: statusCode);
-      }
-
-      for (final entry in data.entries) {
-        final value = entry.value;
-        if (value is List && value.isNotEmpty) {
-          if (entry.key == 'non_field_errors') {
-            return ApiException('${value.first}', statusCode: statusCode);
-          }
-          return ApiException(
-            '${entry.key}: ${value.first}',
-            statusCode: statusCode,
-          );
-        }
+      final extracted = _extractMapMessage(data);
+      if (extracted != null && extracted.isNotEmpty) {
+        return ApiException(extracted, statusCode: statusCode);
       }
     }
 
@@ -56,6 +43,40 @@ class ApiException implements Exception {
       'The request failed (${statusCode ?? 'unknown'}). Try again.',
       statusCode: statusCode,
     );
+  }
+
+  static String? _extractMapMessage(Map<dynamic, dynamic> data) {
+    final detail = data['detail'];
+    if (detail is String && detail.isNotEmpty) {
+      return detail;
+    }
+    final nonField = data['non_field_errors'];
+    if (nonField is List && nonField.isNotEmpty) {
+      return '${nonField.first}';
+    }
+    for (final entry in data.entries) {
+      final key = '${entry.key}';
+      final value = entry.value;
+      if (value is List && value.isNotEmpty) {
+        final first = value.first;
+        if (first is Map) {
+          final nested = _extractMapMessage(first);
+          if (nested != null) return nested;
+        }
+        if (key == 'non_field_errors') {
+          return '$first';
+        }
+        return '$key: $first';
+      }
+      if (value is Map) {
+        final nested = _extractMapMessage(value);
+        if (nested != null) return nested;
+      }
+      if (value is String && value.isNotEmpty) {
+        return '$key: $value';
+      }
+    }
+    return null;
   }
 
   @override
