@@ -41,6 +41,7 @@ class AttendanceShortageView(APIView):
             OpenApiParameter("assignment", OpenApiTypes.INT, OpenApiParameter.QUERY),
             OpenApiParameter("class_section", OpenApiTypes.INT, OpenApiParameter.QUERY),
             OpenApiParameter("subject", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter("period", OpenApiTypes.INT, OpenApiParameter.QUERY),
         ],
         responses=inline_serializer(
             name="AttendanceShortageResponse",
@@ -129,6 +130,15 @@ class AttendanceShortageView(APIView):
                 if not value.isdigit():
                     raise ValidationError({key: "Enter a valid integer ID."})
                 records = records.filter(**{lookup: value})
+        period_value = params.get("period")
+        if period_value:
+            if not period_value.isdigit() or not (
+                AttendanceRecord.MIN_PERIOD
+                <= int(period_value)
+                <= AttendanceRecord.MAX_PERIOD
+            ):
+                raise ValidationError({"period": "Period must be between 1 and 12."})
+            records = records.filter(period=int(period_value))
         if start_date:
             records = records.filter(date__gte=start_date)
         if end_date:
