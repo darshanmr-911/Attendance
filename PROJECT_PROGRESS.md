@@ -4,6 +4,16 @@
 
 This checklist is based on the requirements in the project brief pasted into the development session. The referenced detailed specification was not attached, so requirements below follow the pasted feature list.
 
+## Current operating mode
+
+The current Flutter app opens directly to the dashboard with no account login.
+Development API access uses a synthetic teacher identity only when Django debug
+mode is enabled and both client address and Host are loopback. Do not bind this
+mode to a LAN interface or proxy it publicly. Android development uses USB with
+`adb reverse`; remote/cloud use requires a separate authenticated mobile design.
+The older login and HOD checklist items below record prior implementation and do
+not describe the current mobile UI.
+
 ## Implemented baseline
 
 - [x] Django project settings, SQLite development support, PostgreSQL configuration, health endpoint, OpenAPI routes.
@@ -62,6 +72,7 @@ This checklist is based on the requirements in the project brief pasted into the
 
 ## Verification baseline
 
+- Current local-mode verification: Django test suite passed (114 tests), Flutter analyzer passed, and Flutter tests passed (25 tests). The loopback no-account paths and remote/forwarded-request rejection are covered.
 - Django `manage.py check`: passed after dashboard summary changes.
 - Django `manage.py makemigrations --check --dry-run`: no model/migration drift after the enrollment migration.
 - Django `manage.py check`: passed; `makemigrations --check --dry-run`: no drift; `manage.py test`: 100 tests passed, including dashboard monthly aggregates, SMS provider/retry/idempotency, report grouping, scope, and exports.
