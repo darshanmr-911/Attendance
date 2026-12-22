@@ -5,7 +5,9 @@ import '../authentication/data/auth_repository.dart';
 import 'department_repository.dart';
 
 class DepartmentManagementScreen extends ConsumerStatefulWidget {
-  const DepartmentManagementScreen({super.key});
+  const DepartmentManagementScreen({super.key, this.localSetup = false});
+
+  final bool localSetup;
 
   @override
   ConsumerState<DepartmentManagementScreen> createState() =>
@@ -19,17 +21,26 @@ class _DepartmentManagementScreenState
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(authenticatedProfileProvider);
-    final departments = profile.asData?.value.role == 'hod'
+    final canManage = widget.localSetup || profile.asData?.value.role == 'hod';
+    final departments = canManage
         ? ref.watch(departmentsProvider)
         : const AsyncValue<List<ManagedDepartment>>.loading();
     return Scaffold(
       appBar: AppBar(title: const Text('Departments')),
+      floatingActionButton: canManage
+          ? FloatingActionButton.extended(
+              key: const Key('department-add'),
+              onPressed: _createDepartment,
+              icon: const Icon(Icons.add),
+              label: const Text('Add department'),
+            )
+          : null,
       body: profile.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) =>
             Center(child: Text('Profile unavailable: $error')),
         data: (user) {
-          if (user.role != 'hod') {
+          if (!widget.localSetup && user.role != 'hod') {
             return const Center(
               child: Text('Department management is available to HOD users.'),
             );
@@ -110,6 +121,8 @@ class _DepartmentManagementScreenState
     );
   }
 
+  Future<void> _createDepartment() async => _showDepartmentForm();
+
   Future<void> _editDepartment(ManagedDepartment department) async =>
       _showDepartmentForm(department: department);
 
@@ -120,7 +133,11 @@ class _DepartmentManagementScreenState
         department: department,
         onSave: (value) async {
           final repository = ref.read(departmentRepositoryProvider);
-          await repository.updateDepartment(value);
+          if (department == null) {
+            await repository.createDepartment(value);
+          } else {
+            await repository.updateDepartment(value);
+          }
         },
       ),
     );
@@ -165,7 +182,7 @@ class _DepartmentFormDialogState extends State<_DepartmentFormDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(
-      'Edit department',
+      widget.department == null ? 'Add department' : 'Edit department',
     ),
     content: Form(
       key: _formKey,
