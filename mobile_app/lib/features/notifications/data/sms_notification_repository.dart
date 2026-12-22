@@ -123,10 +123,10 @@ class SmsNotificationRepository {
     try {
       final params = <String, Object>{
         if (status != null && status.isNotEmpty) 'status': status,
-        if (assignmentId != null) 'assignment': assignmentId,
+        'assignment': ?assignmentId,
         if (attendanceDate != null && attendanceDate.isNotEmpty)
           'attendance_date': attendanceDate,
-        if (period != null) 'period': period,
+        'period': ?period,
       };
       final response = await _dio.get<Object?>(
         '/notifications/sms/',
