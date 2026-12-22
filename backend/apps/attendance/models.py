@@ -7,6 +7,9 @@ from apps.people.models import Student
 
 
 class AttendanceRecord(models.Model):
+    MIN_PERIOD = 1
+    MAX_PERIOD = 12
+
     class Status(models.TextChoices):
         PRESENT = "present", "Present"
         ABSENT = "absent", "Absent"
@@ -20,23 +23,49 @@ class AttendanceRecord(models.Model):
         Student, on_delete=models.PROTECT, related_name="attendance_records"
     )
     date = models.DateField()
+    period = models.PositiveSmallIntegerField(default=1)
     status = models.CharField(max_length=12, choices=Status.choices)
     note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ("date", "assignment__class_section__name", "student__roll_number")
+        ordering = (
+            "date",
+            "period",
+            "assignment__class_section__name",
+            "student__roll_number",
+        )
         constraints = [
             models.UniqueConstraint(
-                fields=("assignment", "student", "date"),
-                name="unique_attendance_per_student_assignment_day",
+                fields=("assignment", "student", "date", "period"),
+                name="unique_attendance_per_student_assignment_day_period",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(period__gte=1, period__lte=12),
+                name="attendance_period_between_1_and_12",
             ),
         ]
-        indexes = [models.Index(fields=("date", "status"), name="attendance_date_status_idx")]
+        indexes = [
+            models.Index(fields=("date", "status"), name="attendance_date_status_idx"),
+            models.Index(
+                fields=("assignment", "date", "period"),
+                name="attendance_asg_date_period_idx",
+            ),
+        ]
 
     def clean(self):
         super().clean()
+        if self.period is not None and not (
+            self.MIN_PERIOD <= self.period <= self.MAX_PERIOD
+        ):
+            raise ValidationError(
+                {
+                    "period": (
+                        f"Period must be between {self.MIN_PERIOD} and {self.MAX_PERIOD}."
+                    )
+                }
+            )
         if self.assignment_id and self.student_id:
             if self.student.class_section_id != self.assignment.class_section_id:
                 raise ValidationError({"student": "Student must belong to the assigned class."})
@@ -46,7 +75,7 @@ class AttendanceRecord(models.Model):
                 raise ValidationError({"date": "Attendance date must be within the class semester."})
 
     def __str__(self):
-        return f"{self.student} — {self.date} — {self.get_status_display()}"
+        return f"{self.student} — {self.date} (P{self.period}) — {self.get_status_display()}"
 
 
 class AttendanceAuditEvent(models.Model):
