@@ -8,10 +8,42 @@ final studentRepositoryProvider = Provider<StudentRepository>((ref) {
   return StudentRepository(ref.watch(apiClientProvider));
 });
 
-final managedStudentsProvider =
-    FutureProvider.autoDispose<List<ManagedStudent>>((ref) {
-      return ref.watch(studentRepositoryProvider).getStudents();
+final managedStudentsProvider = FutureProvider.autoDispose
+    .family<List<ManagedStudent>, String>((ref, search) {
+      return ref.watch(studentRepositoryProvider).getStudents(search: search);
     });
+
+class StudentGuardianContact {
+  const StudentGuardianContact({
+    this.id,
+    required this.name,
+    required this.phone,
+    this.relationship = '',
+    this.isPrimary = false,
+  });
+
+  final int? id;
+  final String name;
+  final String phone;
+  final String relationship;
+  final bool isPrimary;
+
+  factory StudentGuardianContact.fromJson(Map<String, dynamic> json) =>
+      StudentGuardianContact(
+        id: json['id'] == null ? null : _asInt(json['id']),
+        name: (json['name'] as String? ?? '').trim(),
+        phone: (json['phone'] as String? ?? '').trim(),
+        relationship: (json['relationship'] as String? ?? '').trim(),
+        isPrimary: json['is_primary'] as bool? ?? false,
+      );
+
+  Map<String, dynamic> toJson({required bool isPrimaryOverride}) => {
+    'name': name.trim(),
+    'relationship': relationship.trim(),
+    'phone': _normalizePhone(phone),
+    'is_primary': isPrimaryOverride,
+  };
+}
 
 class ManagedStudent {
   const ManagedStudent({
@@ -26,6 +58,7 @@ class ManagedStudent {
     required this.guardianPhone,
     required this.isActive,
     this.additionalGuardianPhone = '',
+    this.guardians = const [],
   });
 
   final int id;
@@ -38,41 +71,103 @@ class ManagedStudent {
   final String guardianName;
   final String guardianPhone;
   final String additionalGuardianPhone;
+  final List<StudentGuardianContact> guardians;
   final bool isActive;
 
-  factory ManagedStudent.fromJson(Map<String, dynamic> json) => ManagedStudent(
-    id: _asInt(json['id']),
-    studentId: json['student_id'] as String? ?? '',
-    classSectionId: _asInt(json['class_section']),
-    rollNumber: json['roll_number'] as String? ?? '',
-    fullName: json['full_name'] as String? ?? '',
-    email: json['email'] as String? ?? '',
-    phone: json['phone'] as String? ?? '',
-    guardianName: json['guardian_name'] as String? ?? '',
-    guardianPhone: json['guardian_phone'] as String? ?? '',
-    additionalGuardianPhone: json['additional_guardian_phone'] as String? ?? '',
-    isActive: json['is_active'] as bool? ?? true,
-  );
+  List<StudentGuardianContact> get effectiveGuardians {
+    if (guardians.isNotEmpty) return guardians;
+    final fallback = <StudentGuardianContact>[];
+    if (guardianPhone.trim().isNotEmpty || guardianName.trim().isNotEmpty) {
+      fallback.add(
+        StudentGuardianContact(
+          name: guardianName.trim(),
+          phone: guardianPhone.trim(),
+          isPrimary: true,
+        ),
+      );
+    }
+    if (additionalGuardianPhone.trim().isNotEmpty &&
+        additionalGuardianPhone.trim() != guardianPhone.trim()) {
+      fallback.add(
+        StudentGuardianContact(
+          name: guardianName.trim().isEmpty
+              ? 'Additional Guardian'
+              : '${guardianName.trim()} (Additional)',
+          phone: additionalGuardianPhone.trim(),
+        ),
+      );
+    }
+    return fallback;
+  }
 
-  Map<String, dynamic> toJson() => {
-    'student_id': studentId,
-    'class_section': classSectionId,
-    'roll_number': rollNumber,
-    'full_name': fullName,
-    'email': email,
-    'phone': phone,
-    'guardian_name': guardianName,
-    'guardian_phone': _normalizePhone(guardianPhone),
-    'additional_guardian_phone': _normalizePhone(additionalGuardianPhone),
-    'is_active': isActive,
-  };
+  factory ManagedStudent.fromJson(Map<String, dynamic> json) {
+    final guardianName = json['guardian_name'] as String? ?? '';
+    final guardianPhone = json['guardian_phone'] as String? ?? '';
+    final additionalPhone =
+        json['additional_guardian_phone'] as String? ?? '';
+    final parsedGuardians = [
+      for (final item in _asList(json['guardians']))
+        StudentGuardianContact.fromJson(item),
+    ];
+
+    return ManagedStudent(
+      id: _asInt(json['id']),
+      studentId: json['student_id'] as String? ?? '',
+      classSectionId: _asInt(json['class_section']),
+      rollNumber: json['roll_number'] as String? ?? '',
+      fullName: json['full_name'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      phone: json['phone'] as String? ?? '',
+      guardianName: guardianName,
+      guardianPhone: guardianPhone,
+      additionalGuardianPhone: additionalPhone,
+      guardians: parsedGuardians,
+      isActive: json['is_active'] as bool? ?? true,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    final resolved = effectiveGuardians;
+    final primaryName = resolved.isNotEmpty
+        ? resolved.first.name.trim()
+        : guardianName.trim();
+    final primaryPhone = resolved.isNotEmpty
+        ? _normalizePhone(resolved.first.phone)
+        : _normalizePhone(guardianPhone);
+    final secondaryPhone = resolved.length > 1
+        ? _normalizePhone(resolved[1].phone)
+        : _normalizePhone(additionalGuardianPhone);
+
+    return {
+      'student_id': studentId.trim(),
+      'class_section': classSectionId,
+      'roll_number': rollNumber.trim(),
+      'full_name': fullName.trim(),
+      'email': email.trim(),
+      'phone': _normalizePhone(phone),
+      'guardian_name': primaryName,
+      'guardian_phone': primaryPhone,
+      'additional_guardian_phone': secondaryPhone,
+      if (resolved.isNotEmpty)
+        'guardians': [
+          for (var index = 0; index < resolved.length; index++)
+            resolved[index].toJson(isPrimaryOverride: index == 0),
+        ],
+      'is_active': isActive,
+    };
+  }
 }
 
 class ManagedClass {
-  const ManagedClass({required this.id, required this.label});
+  const ManagedClass({
+    required this.id,
+    required this.label,
+    this.isActive = true,
+  });
 
   final int id;
   final String label;
+  final bool isActive;
 
   factory ManagedClass.fromJson(
     Map<String, dynamic> json, {
@@ -81,6 +176,7 @@ class ManagedClass {
     Map<String, dynamic>? semester,
   }) => ManagedClass(
     id: _asInt(json['id']),
+    isActive: json['is_active'] as bool? ?? true,
     label: [
       department?['code'] ?? 'Department ${json['department'] ?? ''}',
       year?['name'] ?? 'Year ${json['academic_year'] ?? ''}',
@@ -95,9 +191,13 @@ class StudentRepository {
 
   final Dio _dio;
 
-  Future<List<ManagedStudent>> getStudents() async {
+  Future<List<ManagedStudent>> getStudents({String? search}) async {
     try {
-      final response = await _dio.get<Object?>('/people/students/');
+      final query = search?.trim() ?? '';
+      final response = await _dio.get<Object?>(
+        '/people/students/',
+        queryParameters: query.isEmpty ? null : {'search': query},
+      );
       return [
         for (final item in _asList(response.data))
           ManagedStudent.fromJson(item),
