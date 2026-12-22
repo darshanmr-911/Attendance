@@ -14,6 +14,7 @@ class SmsNotification(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         SENT = "sent", "Accepted by provider"
+        DELIVERED = "delivered", "Delivered"
         FAILED = "failed", "Failed"
 
     student = models.ForeignKey(
@@ -29,6 +30,9 @@ class SmsNotification(models.Model):
         blank=True,
         related_name="sms_notifications",
     )
+    attendance_date = models.DateField(null=True, blank=True)
+    period = models.PositiveSmallIntegerField(null=True, blank=True)
+    attendance_status = models.CharField(max_length=12, blank=True)
     notification_type = models.CharField(max_length=16, choices=Type.choices)
     recipient = models.CharField(max_length=32)
     body = models.CharField(max_length=1600)
@@ -36,11 +40,14 @@ class SmsNotification(models.Model):
     status = models.CharField(
         max_length=12, choices=Status.choices, default=Status.PENDING
     )
+    provider_status = models.CharField(max_length=32, blank=True)
     attempt_count = models.PositiveSmallIntegerField(default=0)
     provider_message_id = models.CharField(max_length=80, blank=True)
     provider_response = models.JSONField(default=dict, blank=True)
     last_error = models.CharField(max_length=500, blank=True)
     next_retry_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
