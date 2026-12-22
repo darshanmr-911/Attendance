@@ -500,3 +500,136 @@ class PeopleManagementApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("subject", response.data)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_student_supports_multiple_guardians_and_syncs_legacy_fields(self):
+        class_section = self.create_class_section()
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+
+        created = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": "cse-multi-01",
+                "class_section": class_section.pk,
+                "roll_number": "01",
+                "full_name": "Multi Guardian Student",
+                "phone": "+91 98765 00001",
+                "guardians": [
+                    {
+                        "name": "Father Rao",
+                        "relationship": "Father",
+                        "phone": "+91 98765 00002",
+                        "is_primary": False,
+                    },
+                    {
+                        "name": "Mother Rao",
+                        "relationship": "Mother",
+                        "phone": "+91 98765 00003",
+                        "is_primary": True,
+                    },
+                    {
+                        "name": "Uncle Rao",
+                        "relationship": "Uncle",
+                        "phone": "+91 98765 00004",
+                    },
+                ],
+            },
+            format="json",
+            **meta,
+        )
+
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["guardian_name"], "Mother Rao")
+        self.assertEqual(created.data["guardian_phone"], "+919876500003")
+        self.assertEqual(created.data["additional_guardian_phone"], "+919876500002")
+        self.assertEqual(len(created.data["guardians"]), 3)
+        self.assertTrue(created.data["guardians"][0]["is_primary"])
+        student = Student.objects.get(pk=created.data["id"])
+        self.assertEqual(
+            student.get_guardian_phones(),
+            ["+919876500003", "+919876500002", "+919876500004"],
+        )
+
+        updated = self.client.patch(
+            f"/api/v1/people/students/{student.pk}/",
+            {
+                "guardians": [
+                    {
+                        "name": "Mother Rao",
+                        "relationship": "Mother",
+                        "phone": "+919876500003",
+                        "is_primary": True,
+                    }
+                ]
+            },
+            format="json",
+            **meta,
+        )
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(updated.data["guardians"]), 1)
+        self.assertEqual(updated.data["additional_guardian_phone"], "")
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_student_rejects_empty_or_duplicate_guardian_phones(self):
+        class_section = self.create_class_section()
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+
+        duplicate_phones = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": "CSE-DUP-GUARD",
+                "class_section": class_section.pk,
+                "roll_number": "01",
+                "full_name": "Dup Guardian",
+                "phone": "+919876500010",
+                "guardians": [
+                    {"name": "Parent A", "phone": "+91 98765 00011"},
+                    {"name": "Parent B", "phone": "+91-98765-00011"},
+                ],
+            },
+            format="json",
+            **meta,
+        )
+        empty_guardians = self.client.post(
+            "/api/v1/people/students/",
+            {
+                "student_id": "CSE-EMPTY-GUARD",
+                "class_section": class_section.pk,
+                "roll_number": "02",
+                "full_name": "No Guardian",
+                "phone": "+919876500012",
+                "guardians": [],
+            },
+            format="json",
+            **meta,
+        )
+
+        self.assertEqual(duplicate_phones.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("guardians", duplicate_phones.data)
+        self.assertEqual(empty_guardians.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("guardians", empty_guardians.data)
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_student_search_matches_name_register_number_and_roll_number(self):
+        class_section = self.create_class_section()
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+        Student.objects.create(
+            student_id="1RV26CS001",
+            class_section=class_section,
+            roll_number="101",
+            full_name="Aarav Sharma",
+        )
+        Student.objects.create(
+            student_id="1RV26CS002",
+            class_section=class_section,
+            roll_number="102",
+            full_name="Diya Nair",
+        )
+
+        by_name = self.client.get("/api/v1/people/students/", {"search": "diya"}, **meta)
+        by_reg = self.client.get("/api/v1/people/students/", {"search": "cs001"}, **meta)
+        by_roll = self.client.get("/api/v1/people/students/", {"search": "102"}, **meta)
+
+        self.assertEqual([s["student_id"] for s in by_name.data], ["1RV26CS002"])
+        self.assertEqual([s["student_id"] for s in by_reg.data], ["1RV26CS001"])
+        self.assertEqual([s["student_id"] for s in by_roll.data], ["1RV26CS002"])
