@@ -124,8 +124,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "apps.authentication.local_single_teacher.LocalSingleTeacherAuthentication",
         "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.authentication.local_single_teacher.LocalSingleTeacherAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -177,6 +177,7 @@ SMS_RETRY_INTERVAL_SECONDS = int(os.getenv("SMS_RETRY_INTERVAL_SECONDS", "300"))
 TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
 TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
 TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "").strip()
+TWILIO_STATUS_CALLBACK_URL = os.getenv("TWILIO_STATUS_CALLBACK_URL", "").strip()
 if SMS_REQUEST_TIMEOUT <= 0 or SMS_MAX_ATTEMPTS < 1 or SMS_RETRY_INTERVAL_SECONDS < 1:
     raise ValueError("SMS timeout, attempts, and retry interval must be positive.")
 if (
@@ -207,6 +208,7 @@ SPECTACULAR_SETTINGS = {
         "SmsNotificationStatusEnum": [
             ("pending", "Pending"),
             ("sent", "Accepted by provider"),
+            ("delivered", "Delivered"),
             ("failed", "Failed"),
         ],
     },
