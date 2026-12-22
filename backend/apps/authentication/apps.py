@@ -5,3 +5,6 @@ class AuthenticationConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.authentication"
     label = "authentication"
+
+    def ready(self):
+        from . import local_single_teacher  # noqa: F401
