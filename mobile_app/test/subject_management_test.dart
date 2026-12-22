@@ -124,4 +124,101 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'local setup mode creates subject and links class offering automatically',
+    (tester) async {
+      Map<String, dynamic>? createdSubject;
+      Map<String, dynamic>? createdOffering;
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
+      dio.httpClientAdapter = _MockAdapter((options) {
+        switch (options.path) {
+          case '/academics/subjects/':
+            if (options.method == 'POST') {
+              createdSubject = {
+                'id': 21,
+                ...(options.data as Map<String, dynamic>),
+              };
+              return createdSubject!;
+            }
+            return createdSubject == null ? <Object>[] : [createdSubject!];
+          case '/assignments/teaching/':
+            if (options.method == 'POST') {
+              createdOffering = {
+                'id': 55,
+                ...(options.data as Map<String, dynamic>),
+              };
+              return createdOffering!;
+            }
+            return createdOffering == null ? <Object>[] : [createdOffering!];
+          case '/academics/classes/':
+            return [
+              {
+                'id': 9,
+                'department': 4,
+                'academic_year': 3,
+                'semester': 7,
+                'name': 'BSc Computer Science',
+                'section': 'A',
+                'is_active': true,
+              },
+            ];
+          case '/academics/departments/':
+            return [
+              {'id': 4, 'name': 'Computer Science', 'code': 'CSE'},
+            ];
+          case '/academics/semesters/':
+            return [
+              {
+                'id': 7,
+                'academic_year': 3,
+                'number': 1,
+                'name': 'Semester 1',
+                'start_date': '2026-08-01',
+                'end_date': '2026-12-20',
+              },
+            ];
+        }
+        throw StateError('Unexpected route: ${options.path}');
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => dio)],
+          child: const MaterialApp(
+            home: SubjectManagementScreen(localSetup: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'No subjects configured yet. Tap "Add subject" to add one.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('subject-add')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('subject-class-dropdown')), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(0), 'cs201');
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'Data Structures',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(createdSubject?['department'], 4);
+      expect(createdSubject?['semester'], 7);
+      expect(createdSubject?['code'], 'CS201');
+      expect(createdSubject?['name'], 'Data Structures');
+      expect(createdOffering?['class_section'], 9);
+      expect(createdOffering?['subject'], 21);
+      expect(createdOffering?['is_active'], isTrue);
+      expect(find.text('Subject saved.'), findsOneWidget);
+      expect(find.text('CS201 · Data Structures'), findsOneWidget);
+    },
+  );
 }
