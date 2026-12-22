@@ -4,6 +4,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.utils import timezone
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
 
 from .models import User
@@ -50,3 +51,19 @@ class LocalSingleTeacherAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request):
         return "Bearer"
+
+
+class LocalSingleTeacherAuthenticationScheme(OpenApiAuthenticationExtension):
+    target_class = LocalSingleTeacherAuthentication
+    name = "localSingleTeacherLoopback"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "apiKey",
+            "in": "header",
+            "name": "Host",
+            "description": (
+                "Development-only loopback single-teacher principal "
+                "(requires DEBUG=True and loopback client/Host)."
+            ),
+        }
