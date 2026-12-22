@@ -1,5 +1,5 @@
-from django.db import transaction
-from rest_framework.exceptions import PermissionDenied
+from django.db import IntegrityError, transaction
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
@@ -59,34 +59,45 @@ class AttendanceBatchView(APIView):
                 raise PermissionDenied("Teachers can only mark attendance for their own active assignments.")
 
         batch = serializer.validated_data
-        with transaction.atomic():
-            records = AttendanceRecord.objects.bulk_create(
-                [
-                    AttendanceRecord(
-                        assignment=assignment,
-                        student=item["student"],
-                        date=batch["date"],
-                        period=batch["period"],
-                        status=item["status"],
-                        note=item.get("note", ""),
-                    )
-                    for item in batch["records"]
-                ]
-            )
-            audit_events = AttendanceAuditEvent.objects.bulk_create(
-                [
-                    AttendanceAuditEvent(
-                        attendance_record=record,
-                        assignment=assignment,
-                        actor=None if is_local_single_teacher(user) else user,
-                        action=AttendanceAuditEvent.Action.CREATED,
-                        new_values=attendance_snapshot(record),
-                    )
-                    for record in records
-                ]
-            )
-            for record, audit_event in zip(records, audit_events):
-                queue_attendance_notification(record, submission_id=audit_event.pk)
+        try:
+            with transaction.atomic():
+                records = AttendanceRecord.objects.bulk_create(
+                    [
+                        AttendanceRecord(
+                            assignment=assignment,
+                            student=item["student"],
+                            date=batch["date"],
+                            period=batch["period"],
+                            status=item["status"],
+                            note=item.get("note", ""),
+                        )
+                        for item in batch["records"]
+                    ]
+                )
+                audit_events = AttendanceAuditEvent.objects.bulk_create(
+                    [
+                        AttendanceAuditEvent(
+                            attendance_record=record,
+                            assignment=assignment,
+                            actor=None if is_local_single_teacher(user) else user,
+                            action=AttendanceAuditEvent.Action.CREATED,
+                            new_values=attendance_snapshot(record),
+                        )
+                        for record in records
+                    ]
+                )
+                for record, audit_event in zip(records, audit_events):
+                    queue_attendance_notification(record, submission_id=audit_event.pk)
+        except IntegrityError as exc:
+            raise ValidationError(
+                {
+                    "records": {
+                        "non_field_errors": [
+                            "Attendance already exists for one or more students on this date and period."
+                        ]
+                    }
+                }
+            ) from exc
         return Response(
             AttendanceRecordSerializer(records, many=True).data,
             status=201,
