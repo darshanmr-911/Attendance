@@ -1,6 +1,7 @@
 import os
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 from dotenv import load_dotenv
 
@@ -79,8 +80,40 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+def parse_database_url(database_url, conn_max_age=60):
+    parsed = urlparse(database_url.strip())
+    if parsed.scheme not in {"postgres", "postgresql"}:
+        raise ValueError(
+            "DATABASE_URL must use the 'postgres://' or 'postgresql://' scheme."
+        )
+    db_name = unquote(parsed.path.lstrip("/"))
+    if not db_name or not parsed.hostname:
+        raise ValueError("DATABASE_URL must include a hostname and database name.")
+    options = {"connect_timeout": 5}
+    query_params = parse_qs(parsed.query)
+    if "sslmode" in query_params and query_params["sslmode"]:
+        options["sslmode"] = query_params["sslmode"][-1]
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": db_name,
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname,
+        "PORT": str(parsed.port or 5432),
+        "CONN_MAX_AGE": conn_max_age,
+        "OPTIONS": options,
+    }
+
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DB_CONN_MAX_AGE = int(os.getenv("DB_CONN_MAX_AGE", "60"))
 DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").strip().lower()
-if DB_ENGINE == "postgresql":
+if DATABASE_URL:
+    DB_ENGINE = "postgresql"
+    DATABASES = {
+        "default": parse_database_url(DATABASE_URL, conn_max_age=DB_CONN_MAX_AGE),
+    }
+elif DB_ENGINE == "postgresql":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -89,7 +122,7 @@ if DB_ENGINE == "postgresql":
             "PASSWORD": os.getenv("DB_PASSWORD", ""),
             "HOST": os.getenv("DB_HOST", "127.0.0.1"),
             "PORT": os.getenv("DB_PORT", "5432"),
-            "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+            "CONN_MAX_AGE": DB_CONN_MAX_AGE,
             "OPTIONS": {"connect_timeout": 5},
         }
     }
@@ -176,7 +209,10 @@ SMS_MAX_ATTEMPTS = int(os.getenv("SMS_MAX_ATTEMPTS", "5"))
 SMS_RETRY_INTERVAL_SECONDS = int(os.getenv("SMS_RETRY_INTERVAL_SECONDS", "300"))
 TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
 TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
-TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "").strip()
+TWILIO_FROM_NUMBER = (
+    os.getenv("TWILIO_FROM_NUMBER") or os.getenv("TWILIO_PHONE_NUMBER") or ""
+).strip()
+TWILIO_PHONE_NUMBER = TWILIO_FROM_NUMBER
 TWILIO_STATUS_CALLBACK_URL = os.getenv("TWILIO_STATUS_CALLBACK_URL", "").strip()
 if SMS_REQUEST_TIMEOUT <= 0 or SMS_MAX_ATTEMPTS < 1 or SMS_RETRY_INTERVAL_SECONDS < 1:
     raise ValueError("SMS timeout, attempts, and retry interval must be positive.")
