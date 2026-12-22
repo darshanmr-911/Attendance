@@ -35,15 +35,46 @@ python manage.py runserver 127.0.0.1:8000
 
 The API is available at `http://127.0.0.1:8000/api/v1/`. Swagger UI is at `/api/v1/docs/`. To use production settings, set `DJANGO_SETTINGS_MODULE=config.settings.production` and supply a strong `DJANGO_SECRET_KEY`, all PostgreSQL connection variables, `DJANGO_ALLOWED_HOSTS`, and any required origin lists. Production settings reject SQLite and a default/empty secret.
 
-For a local login account, create a superuser interactively with
-`python manage.py createsuperuser`, or use the user-management instructions in
-[api.md](./api.md) for a regular development user.
+If no active class exists, choose **Set up classes** from Add Student or the
+empty dashboard. Create or select a department, add the academic year and
+semester, then create an active class and section. These setup writes are
+available only through the loopback-only local API. Attendance still requires
+an existing class-subject offering; the app reads those offerings and preserves
+them as the links used by attendance records.
 
-HOD accounts must be associated with exactly one department before they can use
-the API. In Django admin, create or edit a user, set its role to `hod`, and set
-its department. Existing HOD accounts without a department are denied protected
-API access until an administrator assigns one. Department creation is reserved
-for platform administrators; the HOD can view and edit their assigned department.
+### Private local access
+
+Development settings enable `LOCAL_SINGLE_TEACHER_MODE` by default. It creates
+an in-memory teacher identity only for API requests whose client address is
+loopback and whose host is `localhost`, `127.0.0.1`, or `::1`. It is also
+disabled whenever `DJANGO_DEBUG` is false. Student and guardian APIs therefore
+remain unavailable to other devices on the LAN, even if the development server
+is accidentally bound beyond loopback.
+
+Run the backend bound to loopback only:
+
+```bash
+python manage.py runserver 127.0.0.1:8000
+```
+
+Do not bind this local, no-login configuration to `0.0.0.0` or a LAN address.
+For USB-connected Android development, enable USB debugging and forward the
+backend port with Android Debug Bridge:
+
+```bash
+adb reverse tcp:8000 tcp:8000
+```
+
+Then launch the app using the forwarded loopback URL:
+
+```bash
+cd ../mobile_app
+flutter run -d <android-device-id> --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
+
+The same loopback URL is used by macOS and iOS simulators. Android devices
+without USB reverse forwarding and physical iOS devices are not supported by
+this no-login mode.
 
 ### Production deployment checks
 
@@ -83,21 +114,23 @@ credentials and notification policy have been verified in the target environment
 
 ### Parent SMS notifications
 
-SMS is disabled by default. To enable absence alerts, shortage alerts, or both,
+SMS is disabled by default. To enable attendance alerts and/or shortage alerts,
 configure Twilio credentials in the deployment environment (or local `.env`):
 
 ```dotenv
 SMS_PROVIDER=twilio
-SMS_ABSENCE_NOTIFICATIONS_ENABLED=true
+SMS_ATTENDANCE_NOTIFICATIONS_ENABLED=true
 SMS_SHORTAGE_NOTIFICATIONS_ENABLED=true
 TWILIO_ACCOUNT_SID=your-account-sid
 TWILIO_AUTH_TOKEN=your-auth-token
 TWILIO_FROM_NUMBER=+15550001111
 ```
 
-Keep credentials out of version control. Parent phone numbers must use E.164
-format (for example `+919876543210`). Attendance absences are notified when
-records are created or changed to absent, including batch entry. Shortage alerts
+Keep credentials out of version control. Parent and additional guardian phone numbers must use E.164 format (for example
+`+919876543210`). Attendance submission alerts include the student, subject,
+date, and status and are sent to both distinct guardian numbers. Duplicate
+attempts for the same attendance submission and recipient are suppressed.
+Shortage alerts
 are calculated for the current semester and sent once per student, subject
 assignment, and semester when their percentage is below
 `ATTENDANCE_SHORTAGE_THRESHOLD`.
@@ -132,40 +165,21 @@ flutter devices
 flutter run -d macos
 ```
 
-For an Android emulator, choose its device ID from `flutter devices` and run
-`flutter run -d <android-emulator-id>`. The app uses
-`http://10.0.2.2:8000/api/v1` by default on Android emulators; debug builds allow
-local cleartext HTTP. macOS defaults to `http://127.0.0.1:8000/api/v1` and its
-debug/release entitlements permit outbound API requests.
+Flutter defaults to `http://127.0.0.1:8000/api/v1`. For an Android device,
+connect over USB, enable USB debugging, and use the `adb reverse` and
+`--dart-define` commands above. Debug builds allow local cleartext HTTP.
 
-If Flutter selects a newer incompatible JDK, point it to JDK 17 before building (the path below matches the current macOS development environment):
+If Flutter selects a newer incompatible JDK, point it to JDK 17 before building:
 
 ```bash
 export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
-The app defaults to `http://10.0.2.2:8000/api/v1` on Android emulators and `http://127.0.0.1:8000/api/v1` on iOS simulators. On an iOS simulator run:
-
-```bash
-flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
-```
-
-For a physical Android or iOS device, bind Django to `0.0.0.0:8000`, add the
-development machine's LAN IP to `DJANGO_ALLOWED_HOSTS`, and set the API URL to
-`http://<LAN_IP>:8000/api/v1`. For example, replace `<LAN_IP>` below with the
-Mac's actual address:
-
-```bash
-# Backend terminal, from backend/
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,<LAN_IP> python manage.py runserver 0.0.0.0:8000
-
-# Flutter terminal, from mobile_app/
-flutter run -d <android-device-id> --dart-define=API_BASE_URL=http://<LAN_IP>:8000/api/v1
-```
-
-The phone and development machine must be on the same reachable network. Use
-HTTPS for deployed environments.
+The mobile app deliberately has no account sign-in and must not be pointed at
+a remote or cloud API. Before any remote deployment, stop and design a real
+authentication and authorization flow for the mobile client, keep student and
+guardian APIs protected, and use HTTPS. Do not make the API public as a shortcut.
 
 Android release builds require a private upload keystore. Copy `mobile_app/android/key.properties.example` to `mobile_app/android/key.properties`, replace every example value with the locally generated keystore details, and keep both the properties file and keystore out of version control. Debug builds do not need a keystore file.
 
