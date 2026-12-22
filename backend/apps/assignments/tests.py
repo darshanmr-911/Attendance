@@ -1,12 +1,13 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.academics.models import AcademicYear, ClassSection, Department, Semester, Subject
 from apps.assignments.models import TeachingAssignment
-from apps.people.models import Student, TeacherProfile
+from apps.people.models import Student, StudentSubjectEnrollment, TeacherProfile
 
 User = get_user_model()
 
@@ -301,3 +302,56 @@ class TeachingAssignmentApiTests(APITestCase):
             ).count(),
             1,
         )
+
+    @override_settings(DEBUG=True, LOCAL_SINGLE_TEACHER_MODE=True)
+    def test_local_teacher_can_create_subject_offering_and_auto_enrolls_existing_students(self):
+        active_student = Student.objects.create(
+            student_id="STU-AUTO-1",
+            class_section=self.class_section,
+            roll_number="01",
+            full_name="Active Student",
+            is_active=True,
+        )
+        inactive_student = Student.objects.create(
+            student_id="STU-AUTO-2",
+            class_section=self.class_section,
+            roll_number="02",
+            full_name="Inactive Student",
+            is_active=False,
+        )
+        meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
+
+        created = self.client.post(
+            "/api/v1/assignments/teaching/",
+            {
+                "class_section": self.class_section.pk,
+                "subject": self.subject.pk,
+            },
+            format="json",
+            **meta,
+        )
+
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertIsNone(created.data["teacher"])
+        self.assertTrue(
+            StudentSubjectEnrollment.objects.filter(
+                student=active_student, subject=self.subject, is_active=True
+            ).exists()
+        )
+        self.assertFalse(
+            StudentSubjectEnrollment.objects.filter(
+                student=inactive_student, subject=self.subject
+            ).exists()
+        )
+
+        non_loopback = self.client.post(
+            "/api/v1/assignments/teaching/",
+            {
+                "class_section": self.class_section.pk,
+                "subject": self.subject.pk,
+            },
+            format="json",
+            REMOTE_ADDR="192.0.2.25",
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(non_loopback.status_code, status.HTTP_401_UNAUTHORIZED)
