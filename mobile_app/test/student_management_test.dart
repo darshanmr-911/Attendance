@@ -4,11 +4,13 @@ import 'dart:typed_data';
 
 import 'package:attend_alert/core/network/api_client.dart';
 import 'package:attend_alert/features/authentication/data/auth_repository.dart';
+import 'package:attend_alert/features/academics/academic_setup_screen.dart';
 import 'package:attend_alert/features/people/student_management_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 class _MockAdapter implements HttpClientAdapter {
   _MockAdapter(this.handler);
@@ -38,6 +40,51 @@ class _MockAdapter implements HttpClientAdapter {
 }
 
 void main() {
+  testWidgets('student registration offers setup when no active class exists', (
+    tester,
+  ) async {
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
+    dio.httpClientAdapter = _MockAdapter((options) {
+      if (options.path == '/people/students/' ||
+          options.path == '/academics/classes/' ||
+          options.path == '/academics/departments/' ||
+          options.path == '/academics/academic-years/' ||
+          options.path == '/academics/semesters/') {
+        return <Object>[];
+      }
+      throw StateError('Unexpected route: ${options.path}');
+    });
+    final router = GoRouter(
+      initialLocation: '/students/add',
+      routes: [
+        GoRoute(
+          path: '/students/add',
+          builder: (context, state) =>
+              const StudentManagementScreen(startInCreateMode: true),
+        ),
+        GoRoute(
+          path: '/setup',
+          builder: (context, state) => const AcademicSetupScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWith((ref) => dio)],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No active class yet'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('student-setup-classes')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Class setup'), findsOneWidget);
+    expect(find.text('Academic year and semester'), findsOneWidget);
+  });
+
   testWidgets('HOD can search students and add a student to a class', (
     tester,
   ) async {
@@ -193,10 +240,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('student-2')));
     await tester.pumpAndSettle();
-    await tester.drag(
-      find.byType(SingleChildScrollView).last,
-      const Offset(0, -250),
-    );
+    await tester.ensureVisible(find.byType(Switch));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
     await tester.tap(find.text('Save Student'));
@@ -209,11 +253,13 @@ void main() {
     'student details show guardian contact and confirm removal safely',
     (tester) async {
       var deleteRequested = false;
+      var isActive = true;
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
       dio.httpClientAdapter = _MockAdapter((options) {
         if (options.path == '/people/students/3/' &&
             options.method == 'DELETE') {
           deleteRequested = true;
+          isActive = false;
           return <String, Object>{};
         }
         if (options.path == '/people/students/') {
@@ -228,7 +274,7 @@ void main() {
               'phone': '+919876543210',
               'guardian_name': 'Parent Lin',
               'guardian_phone': '+919123456789',
-              'is_active': true,
+              'is_active': isActive,
             },
           ];
         }
@@ -275,6 +321,7 @@ void main() {
         find.text('Student removed. Attendance history was preserved.'),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('student-3')), findsNothing);
     },
   );
 
@@ -301,6 +348,263 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('student-add')), findsOneWidget);
-    expect(find.text('No students match this search.'), findsOneWidget);
+    expect(
+      find.text(
+        'No students registered yet. Tap "Add student" to register one.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'supports adding, validating, and removing multiple guardians and displays API errors',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      Map<String, dynamic>? submittedPayload;
+      var failNextCreate = true;
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
+      final adapter = _MockAdapter((options) {
+        if (options.path == '/people/students/' && options.method == 'POST') {
+          if (failNextCreate) {
+            failNextCreate = false;
+            throw DioException(
+              requestOptions: options,
+              response: Response(
+                requestOptions: options,
+                statusCode: 400,
+                data: {
+                  'student_id': [
+                    'A student with this USN / register number already exists.',
+                  ],
+                },
+              ),
+            );
+          }
+          submittedPayload = options.data as Map<String, dynamic>;
+          return {'id': 42, ...submittedPayload!};
+        }
+        if (options.path == '/people/students/') {
+          return submittedPayload == null
+              ? <Object>[]
+              : [
+                  {'id': 42, ...submittedPayload!},
+                ];
+        }
+        if (options.path == '/academics/classes/') {
+          return [
+            {
+              'id': 7,
+              'department': 3,
+              'academic_year': 4,
+              'semester': 5,
+              'name': 'BSc Computer Science',
+              'section': 'A',
+              'is_active': true,
+            },
+          ];
+        }
+        if (options.path == '/academics/departments/' ||
+            options.path == '/academics/academic-years/' ||
+            options.path == '/academics/semesters/') {
+          return <Object>[];
+        }
+        throw StateError('Unexpected route: ${options.path}');
+      });
+      dio.httpClientAdapter = adapter;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => dio)],
+          child: const MaterialApp(home: StudentManagementScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('student-add')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField).at(0), '1RV26CS042');
+      await tester.enterText(find.byType(TextFormField).at(1), '42');
+      await tester.enterText(find.byType(TextFormField).at(2), 'Kavya Rao');
+      await tester.enterText(find.byType(TextFormField).at(3), 'bad-email');
+      await tester.enterText(
+        find.byType(TextFormField).at(4),
+        '+91 98765 00001',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-name-0')),
+        'Mother Rao',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-phone-0')),
+        '+91 98765 00011',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-relationship-0')),
+        'Mother',
+      );
+
+      // Add 2nd and 3rd guardians
+      await tester.ensureVisible(find.byKey(const Key('add-guardian')));
+      await tester.tap(find.byKey(const Key('add-guardian')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('add-guardian')));
+      await tester.tap(find.byKey(const Key('add-guardian')));
+      await tester.pumpAndSettle();
+
+      // Enter duplicate phone on 2nd guardian to verify client validation
+      await tester.enterText(
+        find.byKey(const Key('guardian-name-1')),
+        'Father Rao',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-phone-1')),
+        '+91-98765-00011',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-relationship-1')),
+        'Father',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-name-2')),
+        'Temp Guardian',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-phone-2')),
+        '+919876500099',
+      );
+
+      await tester.tap(find.text('Save Student'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a valid email address'), findsOneWidget);
+      expect(
+        find.text('Each guardian must have a distinct phone number'),
+        findsOneWidget,
+      );
+
+      // Fix email & duplicate phone, remove 3rd temporary guardian, then add real 3rd guardian
+      await tester.enterText(
+        find.byType(TextFormField).at(3),
+        'kavya@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-phone-1')),
+        '+91 98765 00012',
+      );
+      await tester.ensureVisible(find.byKey(const Key('remove-guardian-2')));
+      await tester.tap(find.byKey(const Key('remove-guardian-2')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('add-guardian')));
+      await tester.tap(find.byKey(const Key('add-guardian')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('guardian-name-2')),
+        'Uncle Rao',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-phone-2')),
+        '+91 98765 00013',
+      );
+      await tester.enterText(
+        find.byKey(const Key('guardian-relationship-2')),
+        'Guardian',
+      );
+
+      // First submit returns 400 API error -> shown inline inside dialog
+      await tester.tap(find.text('Save Student'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('student-form-error')), findsOneWidget);
+      expect(
+        find.textContaining(
+          'A student with this USN / register number already exists.',
+        ),
+        findsWidgets,
+      );
+
+      // Retry submit succeeds
+      await tester.tap(find.text('Save Student'));
+      await tester.pumpAndSettle();
+
+      final guardians = submittedPayload?['guardians'] as List<dynamic>?;
+      expect(guardians, hasLength(3));
+      expect(submittedPayload?['guardian_name'], 'Mother Rao');
+      expect(submittedPayload?['guardian_phone'], '+919876500011');
+      expect(submittedPayload?['additional_guardian_phone'], '+919876500012');
+      expect(find.textContaining('3 guardians'), findsOneWidget);
+
+      // Student details shows all 3 guardians
+      await tester.tap(find.byKey(const Key('student-details-42')));
+      await tester.pumpAndSettle();
+      expect(find.text('Guardian: Mother Rao'), findsOneWidget);
+      expect(
+        find.text('Guardian 2 (Father): Father Rao · +919876500012'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Guardian 3 (Guardian): Uncle Rao · +919876500013'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('searches students by name or registration number and clears', (
+    tester,
+  ) async {
+    final seenSearchParams = <String?>[];
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1'));
+    dio.httpClientAdapter = _MockAdapter((options) {
+      if (options.path == '/people/students/') {
+        seenSearchParams.add(options.queryParameters['search'] as String?);
+        return [
+          {
+            'id': 1,
+            'student_id': '1RV26CS001',
+            'class_section': 7,
+            'roll_number': '01',
+            'full_name': 'Aarav Sharma',
+            'email': '',
+            'phone': '+919876500001',
+            'guardian_name': 'Parent Sharma',
+            'guardian_phone': '+919876500002',
+            'is_active': true,
+          },
+          {
+            'id': 2,
+            'student_id': '1RV26CS002',
+            'class_section': 7,
+            'roll_number': '02',
+            'full_name': 'Diya Nair',
+            'email': '',
+            'phone': '+919876500003',
+            'guardian_name': 'Parent Nair',
+            'guardian_phone': '+919876500004',
+            'is_active': true,
+          },
+        ];
+      }
+      throw StateError('Unexpected route: ${options.path}');
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWith((ref) => dio)],
+        child: const MaterialApp(home: StudentManagementScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Aarav Sharma'), findsOneWidget);
+    expect(find.text('Diya Nair'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('student-search')), 'CS002');
+    await tester.pumpAndSettle();
+    expect(seenSearchParams.last, 'cs002');
+    expect(find.text('Aarav Sharma'), findsNothing);
+    expect(find.text('Diya Nair'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('student-search-clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('Aarav Sharma'), findsOneWidget);
+    expect(find.text('Diya Nair'), findsOneWidget);
   });
 }
