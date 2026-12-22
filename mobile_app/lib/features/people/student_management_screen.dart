@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../attendance/data/attendance_repository.dart';
+import '../dashboard/dashboard_controller.dart';
 import 'student_repository.dart';
 
 class StudentManagementScreen extends ConsumerStatefulWidget {
@@ -15,6 +18,7 @@ class StudentManagementScreen extends ConsumerStatefulWidget {
 
 class _StudentManagementScreenState
     extends ConsumerState<StudentManagementScreen> {
+  final _searchController = TextEditingController();
   String _search = '';
 
   @override
@@ -26,8 +30,20 @@ class _StudentManagementScreenState
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _refreshStudents() {
+    ref.invalidate(managedStudentsProvider);
+    ref.invalidate(dashboardSummaryProvider);
+    ref.invalidate(attendanceRosterProvider);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final students = ref.watch(managedStudentsProvider);
+    final students = ref.watch(managedStudentsProvider(_search));
     return Scaffold(
       appBar: AppBar(title: const Text('Students')),
       floatingActionButton: FloatingActionButton.extended(
@@ -42,10 +58,22 @@ class _StudentManagementScreenState
             padding: const EdgeInsets.all(16),
             child: TextField(
               key: const Key('student-search'),
-              decoration: const InputDecoration(
-                labelText: 'Search students',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+              controller: _searchController,
+              decoration: InputDecoration(
+                labelText: 'Search by name or registration number',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const Key('student-search-clear'),
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _search = '');
+                        },
+                      ),
+                border: const OutlineInputBorder(),
               ),
               onChanged: (value) =>
                   setState(() => _search = value.trim().toLowerCase()),
@@ -55,13 +83,31 @@ class _StudentManagementScreenState
             child: students.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) => Center(
-                child: TextButton(
-                  onPressed: () => ref.invalidate(managedStudentsProvider),
-                  child: Text('Could not load students. Retry: $error'),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Could not load students: $error',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            ref.invalidate(managedStudentsProvider(_search)),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               data: (items) {
-                final filtered = items
+                final activeItems = items
+                    .where((student) => student.isActive)
+                    .toList();
+                final filtered = activeItems
                     .where(
                       (student) =>
                           '${student.fullName} ${student.studentId} ${student.rollNumber}'
@@ -70,23 +116,46 @@ class _StudentManagementScreenState
                     )
                     .toList();
                 if (filtered.isEmpty) {
-                  return const Center(
-                    child: Text('No students match this search.'),
+                  return RefreshIndicator(
+                    onRefresh: () async =>
+                        ref.invalidate(managedStudentsProvider(_search)),
+                    child: ListView(
+                      children: [
+                        const SizedBox(height: 140),
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              _search.isEmpty
+                                  ? 'No students registered yet. Tap "Add student" to register one.'
+                                  : 'No students match this search.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   );
                 }
                 return RefreshIndicator(
                   onRefresh: () async =>
-                      ref.invalidate(managedStudentsProvider),
+                      ref.invalidate(managedStudentsProvider(_search)),
                   child: ListView.builder(
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final student = filtered[index];
+                      final guardianCount = student.effectiveGuardians.length;
+                      final guardianLabel = guardianCount == 0
+                          ? 'No guardian'
+                          : guardianCount == 1
+                          ? '1 guardian'
+                          : '$guardianCount guardians';
                       return ListTile(
                         key: Key('student-${student.id}'),
                         leading: CircleAvatar(child: Text(student.rollNumber)),
                         title: Text(student.fullName),
                         subtitle: Text(
-                          '${student.studentId} · class ${student.classSectionId}',
+                          '${student.studentId} · Roll ${student.rollNumber} · $guardianLabel',
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -124,6 +193,7 @@ class _StudentManagementScreenState
       _showStudentForm(student: student);
 
   Future<void> _showStudentDetails(ManagedStudent student) async {
+    final guardians = student.effectiveGuardians;
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -138,12 +208,31 @@ class _StudentManagementScreenState
               _detail('Class', 'Class ${student.classSectionId}'),
               _detail('Email', student.email),
               _detail('Phone', student.phone),
-              _detail('Guardian', student.guardianName),
-              _detail('Guardian phone', student.guardianPhone),
               _detail(
-                'Additional guardian phone',
-                student.additionalGuardianPhone,
+                'Guardian',
+                guardians.isNotEmpty
+                    ? guardians.first.name
+                    : student.guardianName,
               ),
+              _detail(
+                'Guardian phone',
+                guardians.isNotEmpty
+                    ? guardians.first.phone
+                    : student.guardianPhone,
+              ),
+              if (guardians.length > 1)
+                for (var index = 1; index < guardians.length; index++)
+                  _detail(
+                    guardians[index].relationship.isEmpty
+                        ? 'Guardian ${index + 1}'
+                        : 'Guardian ${index + 1} (${guardians[index].relationship})',
+                    '${guardians[index].name} · ${guardians[index].phone}',
+                  )
+              else if (student.additionalGuardianPhone.isNotEmpty)
+                _detail(
+                  'Additional guardian phone',
+                  student.additionalGuardianPhone,
+                ),
               _detail('Status', student.isActive ? 'Active' : 'Inactive'),
             ],
           ),
@@ -193,11 +282,13 @@ class _StudentManagementScreenState
       if (confirmed != true || !mounted) return;
       try {
         await ref.read(studentRepositoryProvider).deleteStudent(student.id);
-        ref.invalidate(managedStudentsProvider);
+        _refreshStudents();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Student removed. Attendance history was preserved.'),
+              content: Text(
+                'Student removed. Attendance history was preserved.',
+              ),
             ),
           );
         }
@@ -216,9 +307,11 @@ class _StudentManagementScreenState
   );
 
   Future<void> _showStudentForm({ManagedStudent? student}) async {
-    late final List<ManagedClass> classes;
+    var classes = <ManagedClass>[];
     try {
-      classes = await ref.read(studentRepositoryProvider).getClasses();
+      classes = (await ref.read(studentRepositoryProvider).getClasses())
+          .where((classSection) => classSection.isActive)
+          .toList();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -227,9 +320,48 @@ class _StudentManagementScreenState
     }
     if (!mounted) return;
     if (classes.isEmpty) {
+      final shouldSetup = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('No active class yet'),
+          content: const Text(
+            'Set up a department, academic year, semester, and class before adding students.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Not now'),
+            ),
+            FilledButton(
+              key: const Key('student-setup-classes'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Set up classes'),
+            ),
+          ],
+        ),
+      );
+      if (shouldSetup != true || !mounted) return;
+      await context.push<void>('/setup');
+      if (!mounted) return;
+      try {
+        classes = (await ref.read(studentRepositoryProvider).getClasses())
+            .where((classSection) => classSection.isActive)
+            .toList();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.toString())));
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    if (classes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Create an active class before adding students.'),
+          content: Text(
+            'No active class is available. Finish class setup, then try again.',
+          ),
         ),
       );
       return;
@@ -250,7 +382,7 @@ class _StudentManagementScreenState
       ),
     );
     if (saved == true) {
-      ref.invalidate(managedStudentsProvider);
+      _refreshStudents();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -261,6 +393,26 @@ class _StudentManagementScreenState
         );
       }
     }
+  }
+}
+
+class _GuardianDraft {
+  _GuardianDraft({
+    String name = '',
+    String phone = '',
+    String relationship = '',
+  }) : name = TextEditingController(text: name),
+       phone = TextEditingController(text: phone),
+       relationship = TextEditingController(text: relationship);
+
+  final TextEditingController name;
+  final TextEditingController phone;
+  final TextEditingController relationship;
+
+  void dispose() {
+    name.dispose();
+    phone.dispose();
+    relationship.dispose();
   }
 }
 
@@ -290,24 +442,38 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
   late final _fullName = TextEditingController(text: widget.student?.fullName);
   late final _email = TextEditingController(text: widget.student?.email);
   late final _phone = TextEditingController(text: widget.student?.phone);
-  late final _guardianName = TextEditingController(
-    text: widget.student?.guardianName,
-  );
-  late final _guardianPhone = TextEditingController(
-    text: widget.student?.guardianPhone,
-  );
-  late final _additionalGuardianPhone = TextEditingController(
-    text: widget.student?.additionalGuardianPhone,
-  );
+  final List<_GuardianDraft> _guardians = [];
   int? _classId;
   bool _isActive = true;
   bool _saving = false;
+  String? _submitError;
 
   @override
   void initState() {
     super.initState();
-    _classId = widget.student?.classSectionId ?? widget.classes.first.id;
+    final existingClassId = widget.student?.classSectionId;
+    _classId =
+        existingClassId != null &&
+            widget.classes.any((item) => item.id == existingClassId)
+        ? existingClassId
+        : widget.classes.first.id;
     _isActive = widget.student?.isActive ?? true;
+
+    final initialGuardians =
+        widget.student?.effectiveGuardians ?? const <StudentGuardianContact>[];
+    if (initialGuardians.isEmpty) {
+      _guardians.add(_GuardianDraft());
+    } else {
+      for (final guardian in initialGuardians) {
+        _guardians.add(
+          _GuardianDraft(
+            name: guardian.name,
+            phone: guardian.phone,
+            relationship: guardian.relationship,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -317,11 +483,30 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
     _fullName.dispose();
     _email.dispose();
     _phone.dispose();
-    _guardianName.dispose();
-    _guardianPhone.dispose();
-    _additionalGuardianPhone.dispose();
+    for (final guardian in _guardians) {
+      guardian.dispose();
+    }
     super.dispose();
   }
+
+  void _addGuardian() {
+    setState(() {
+      _guardians.add(_GuardianDraft());
+      _submitError = null;
+    });
+  }
+
+  void _removeGuardian(int index) {
+    if (_guardians.length <= 1) return;
+    setState(() {
+      final removed = _guardians.removeAt(index);
+      removed.dispose();
+      _submitError = null;
+    });
+  }
+
+  String _normalizedPhone(String raw) =>
+      raw.trim().replaceAll(RegExp(r'[\s().-]'), '');
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -333,7 +518,26 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_submitError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Material(
+                    key: const Key('student-form-error'),
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        _submitError!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               _field(_studentId, 'USN / Register number'),
               DropdownButtonFormField<int>(
                 initialValue: _classId,
@@ -360,15 +564,24 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
               ),
               _field(_rollNumber, 'Roll number'),
               _field(_fullName, 'Student full name'),
-              _field(_email, 'Email', required: false),
+              _field(_email, 'Email', required: false, email: true),
               _field(_phone, 'Student phone number', phone: true),
-              _field(_guardianName, 'Parent name'),
-              _field(_guardianPhone, 'Parent phone number', phone: true),
-              _field(
-                _additionalGuardianPhone,
-                'Additional guardian phone number',
-                required: false,
-                phone: true,
+              const SizedBox(height: 8),
+              Text(
+                'Parents / guardians (${_guardians.length})',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              for (var index = 0; index < _guardians.length; index++)
+                _buildGuardianCard(context, index),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const Key('add-guardian'),
+                  onPressed: _saving ? null : _addGuardian,
+                  icon: const Icon(Icons.person_add_outlined),
+                  label: const Text('Add guardian'),
+                ),
               ),
               if (widget.student != null)
                 SwitchListTile(
@@ -394,14 +607,101 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
     ],
   );
 
+  Widget _buildGuardianCard(BuildContext context, int index) {
+    final draft = _guardians[index];
+    final heading = index == 0
+        ? 'Primary guardian'
+        : 'Guardian ${index + 1}';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    heading,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+                if (_guardians.length > 1)
+                  IconButton(
+                    key: Key('remove-guardian-$index'),
+                    tooltip: 'Remove guardian',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: _saving ? null : () => _removeGuardian(index),
+                  ),
+              ],
+            ),
+            TextFormField(
+              key: Key('guardian-name-$index'),
+              controller: draft.name,
+              decoration: InputDecoration(
+                labelText: index == 0
+                    ? 'Parent / guardian name'
+                    : 'Guardian ${index + 1} name',
+              ),
+              validator: (value) => (value?.trim() ?? '').isEmpty
+                  ? 'Guardian name is required'
+                  : null,
+            ),
+            TextFormField(
+              key: Key('guardian-phone-$index'),
+              controller: draft.phone,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: index == 0
+                    ? 'Parent / guardian phone number'
+                    : 'Guardian ${index + 1} phone number',
+                helperText:
+                    'Use international format, for example +919876543210.',
+              ),
+              validator: (value) {
+                final normalized = _normalizedPhone(value ?? '');
+                if (normalized.isEmpty) return 'Guardian phone is required';
+                if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(normalized)) {
+                  return 'Enter a valid international phone number';
+                }
+                final duplicateExists = _guardians.asMap().entries.any(
+                  (entry) =>
+                      entry.key < index &&
+                      _normalizedPhone(entry.value.phone.text) == normalized,
+                );
+                if (duplicateExists) {
+                  return 'Each guardian must have a distinct phone number';
+                }
+                return null;
+              },
+            ),
+            TextFormField(
+              key: Key('guardian-relationship-$index'),
+              controller: draft.relationship,
+              decoration: const InputDecoration(
+                labelText: 'Relationship (optional, e.g. Mother, Father)',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _field(
     TextEditingController controller,
     String label, {
     bool required = true,
     bool phone = false,
+    bool email = false,
   }) => TextFormField(
     controller: controller,
-    keyboardType: phone ? TextInputType.phone : TextInputType.text,
+    keyboardType: phone
+        ? TextInputType.phone
+        : email
+        ? TextInputType.emailAddress
+        : TextInputType.text,
     decoration: InputDecoration(
       labelText: label,
       helperText: phone
@@ -411,10 +711,14 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
     validator: (value) {
       final input = value?.trim() ?? '';
       if (required && input.isEmpty) return 'Required';
+      if (email &&
+          input.isNotEmpty &&
+          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(input)) {
+        return 'Enter a valid email address';
+      }
       if (phone &&
           input.isNotEmpty &&
-          !RegExp(r'^\+[1-9]\d{7,14}$')
-              .hasMatch(input.replaceAll(RegExp(r'[\s().-]'), ''))) {
+          !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_normalizedPhone(input))) {
         return 'Enter a valid international phone number';
       }
       return null;
@@ -422,9 +726,19 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
   );
 
   Future<void> _save() async {
+    setState(() => _submitError = null);
     if (!_formKey.currentState!.validate() || _classId == null) return;
     setState(() => _saving = true);
     final old = widget.student;
+    final guardianContacts = [
+      for (var index = 0; index < _guardians.length; index++)
+        StudentGuardianContact(
+          name: _guardians[index].name.text.trim(),
+          phone: _guardians[index].phone.text.trim(),
+          relationship: _guardians[index].relationship.text.trim(),
+          isPrimary: index == 0,
+        ),
+    ];
     final student = ManagedStudent(
       id: old?.id ?? 0,
       studentId: _studentId.text.trim(),
@@ -433,9 +747,12 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
       fullName: _fullName.text.trim(),
       email: _email.text.trim(),
       phone: _phone.text.trim(),
-      guardianName: _guardianName.text.trim(),
-      guardianPhone: _guardianPhone.text.trim(),
-      additionalGuardianPhone: _additionalGuardianPhone.text.trim(),
+      guardianName: guardianContacts.first.name,
+      guardianPhone: guardianContacts.first.phone,
+      additionalGuardianPhone: guardianContacts.length > 1
+          ? guardianContacts[1].phone
+          : '',
+      guardians: guardianContacts,
       isActive: _isActive,
     );
     try {
@@ -443,7 +760,10 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        _submitError = error.toString();
+      });
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.toString())));
     }
