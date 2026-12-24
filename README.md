@@ -11,7 +11,7 @@ AttendAlert is a college attendance management platform with a Flutter mobile ap
 
 ## Android APK Download
 
-Download the latest signed Android release of **AttendAlert (`v1.0.0`)**:
+The link below works once a signed release containing `app-release.apk` is published. Check [Releases](https://github.com/darshanmr-911/Attendance/releases) for availability.
 
 <p align="center">
   <a href="https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk">
@@ -20,7 +20,7 @@ Download the latest signed Android release of **AttendAlert (`v1.0.0`)**:
 </p>
 
 - **Direct download link:** `https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk`
-- **Current version:** `v1.0.0` (`1.0.0+1`, package `com.attendalert.attend_alert`)
+- **Package** `com.attendalert.attend_alert`
 
 **App requirements:**
 - Android 7.0 (API 24) or newer (`arm64-v8a`, `armeabi-v7a`, or `x86_64`)
@@ -38,7 +38,22 @@ Download the latest signed Android release of **AttendAlert (`v1.0.0`)**:
 - Release builds enforce HTTPS (`kReleaseMode` rejects cleartext HTTP) and connect to the configured production API (`--dart-define=API_BASE_URL=https://<your-render-service>.onrender.com`, defaulting to `https://attendalert-api.onrender.com/api/v1`).
 - Backend health check: `GET /api/v1/health/` (`{"status": "healthy", "application": "AttendAlert"}`).
 
-**v1.0.0 Release Notes:**
+Once deployed, the phone uses HTTPS directly. No USB, development tools, or running laptop are needed. Disable the browser’s install permission after installation. The old V1.0.0 debug APK uses a different signing certificate. Preserve any local data before uninstalling it. Signed updates require the same release key and a higher build number.
+
+## Deploy the Django API
+
+1. In Render, check existing services and databases first. Reuse the database and back it up before reviewing migrations. For a new installation, connect this repository and select the root `render.yaml` Blueprint on `main`. Check that both plans are free before applying. [Free services](https://render.com/docs/free) sleep after 15 minutes of inactivity and free PostgreSQL expires after 30 days. Arrange durable hosting and backups before using real records.
+2. Render supplies the PostgreSQL connection, generated Django secret and external hostname. Production forces HTTPS and disables debug and single-teacher mode. Keep browser CORS empty unless an explicit trusted HTTPS frontend needs it. The build collects WhiteNoise assets and runs Django migrations before Gunicorn starts. Never commit local databases or environment files.
+3. Store `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_PHONE_NUMBER` in Render only. Keep notification flags false during validation. Enable the required attendance and shortage flags only after authorizing delivery and charges.
+4. Confirm the assigned hostname matches `defaultProductionApiBaseUrl` in `mobile_app/lib/core/config/app_config.dart`. If different, update the HTTPS URL including `/api/v1` before building. Check that health returns 200 and an unauthenticated request to `/api/v1/people/students/` returns 401 or 403. Provision staff through a trusted administrator and verify sign-in, student access and attendance with synthetic records and SMS disabled.
+
+## Publish Android updates
+
+Increase both parts of `version` in `mobile_app/pubspec.yaml`. Keep the original keystore backed up privately. The repository Actions secrets are `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_STORE_PASSWORD`. Restrict release tag creation to trusted maintainers.
+
+After live verification and passing main CI, push a matching tag such as `v1.0.2`. Actions checks the API, tests both projects, builds and checks the signed APK, then compares the draft download before publishing. Verify the permanent link before removing any obsolete APK assets. Preserve tags and release history.
+
+## Features
 - Multi-user email/password JWT login, automatic refresh-token rotation, encrypted on-device token storage, and server-side logout blacklisting.
 - Department-scoped HOD and assignment-scoped teacher access across academic setup, student/guardian management, period-wise attendance entry/correction, shortage analytics, immutable audit logs, Twilio parent SMS alerts with retry history, and CSV/XLSX/PDF report exports.
 
@@ -97,7 +112,7 @@ Follow [documentation/setup.md](documentation/setup.md) for PostgreSQL, environm
 - Local-only parent SMS delivery history
 - Responsive dashboard navigation groups student records, attendance history, SMS history, and reports without teacher/HOD management screens
 - Student/subject enrollment management and enrollment-aware attendance rosters
-- Flutter direct-to-dashboard flow, student contact management, class attendance entry/correction, shortage review, and attendance history. Existing class and subject setup is retained; the app has no staff login, teacher registration, or teacher-assignment screen.
+- Flutter direct-to-dashboard flow, student contact management, class attendance entry/correction, shortage review, and attendance history. Existing class and subject setup is retained; production requires staff sign-in. Staff accounts and assignments are managed separately.
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for implementation status and remaining operational work. SMS sends remain disabled until credentials are configured; production use still requires deployment safeguards.
 
