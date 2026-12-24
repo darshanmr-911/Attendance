@@ -1,3 +1,5 @@
+import base64
+import binascii
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -25,6 +27,19 @@ RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
+# Render generateValue supplies 32 random bytes as padded or unpadded
+# Base64. Hex preserves the same bytes and meets Django's length check.
+if RENDER_EXTERNAL_HOSTNAME and len(SECRET_KEY) in (43, 44):
+    try:
+        _raw_key = base64.b64decode(
+            SECRET_KEY.ljust(44, "="), altchars=b"-_", validate=True
+        )
+    except (ValueError, binascii.Error):
+        _raw_key = b""
+    if len(_raw_key) == 32 and len(set(_raw_key)) >= 16:
+        SECRET_KEY = _raw_key.hex()
+    del _raw_key
 
 if SECRET_KEY == "development-only-insecure-secret-change-me" or len(SECRET_KEY) < 50:
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a strong secret of at least 50 characters.")
