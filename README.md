@@ -19,7 +19,7 @@ The link below works once a signed release containing `app-release.apk` is publi
   </a>
 </p>
 
-- **Direct download link:** `https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk`
+- [Download app-release.apk](https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk)
 - **Package** `com.attendalert.attend_alert`
 
 **App requirements:**
@@ -51,7 +51,7 @@ Once deployed, the phone uses HTTPS directly. No USB, development tools, or runn
 
 Increase both parts of `version` in `mobile_app/pubspec.yaml`. Keep the original keystore backed up privately. The repository Actions secrets are `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_STORE_PASSWORD`. Restrict release tag creation to trusted maintainers.
 
-After live verification and passing main CI, push a matching tag such as `v1.0.2`. Actions checks the API, tests both projects, builds and checks the signed APK, then compares the draft download before publishing. Verify the permanent link before removing any obsolete APK assets. Preserve tags and release history.
+Run **AttendAlert CI** manually on `main` to install the signed candidate on an Android 15 emulator and verify the login screen without publishing. After live verification and passing main CI, push a matching tag such as `v1.0.2`. Actions checks the API, tests both projects, builds and checks the signed APK, then compares the draft download before publishing. The workflow follows redirects and checks for HTTP 200 and identical APK bytes. Confirm these checks passed before removing obsolete APK assets. Preserve tags and release history.
 
 ## Features
 - Multi-user email/password JWT login, automatic refresh-token rotation, encrypted on-device token storage, and server-side logout blacklisting.

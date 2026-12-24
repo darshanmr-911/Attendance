@@ -1,13 +1,10 @@
 # AttendAlert mobile app
 
-This Flutter app provides private, single-teacher attendance management for
-AttendAlert. It opens directly to the dashboard and uses loopback-only API
-access during development. The root [setup guide](../documentation/setup.md)
-covers prerequisites, USB reverse forwarding, and test commands.
+## Install on Android
 
-The app has no staff login, teacher registration, HOD tools, or teacher
-assignment screens. Student records and parent contacts are accessible only
-through the local loopback development API.
+[Download app-release.apk](https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk) once the signed release is available. If GitHub returns 404, check [published releases](https://github.com/darshanmr-911/Attendance/releases) for a signed APK. The old debug build uses a different signing certificate.
+
+Open the APK on Android 7 or later and follow the [installation instructions](../README.md#android-apk-download). Sign in with your staff account over HTTPS. USB and a local server are only used for development.
 
 ## Features
 
@@ -31,15 +28,13 @@ flutter run -d <device-id>
 
 Keep Django bound to `127.0.0.1:8000`. For Android development, connect over USB,
 enable USB debugging, and run `adb reverse tcp:8000 tcp:8000`. The app uses
-`http://127.0.0.1:8000/api/v1` by default. Do not point this no-login app at a
-LAN or remote API. For a different local port, override the URL:
+`http://127.0.0.1:8000/api/v1` by default. Use the no-login mode only on loopback. For a different local port, override the URL:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=http://<host>:8000/api/v1
 ```
 
-See the setup guide for the full local workflow. Remote/cloud use requires
-authentication and authorization changes before deployment.
+See the setup guide for the full local workflow. Release builds require HTTPS and staff authentication.
 
 ## Verify
 
