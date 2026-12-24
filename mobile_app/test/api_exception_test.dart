@@ -3,6 +3,27 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('offline and slow servers produce distinct recovery messages', () {
+    ApiException failure(DioExceptionType type) => ApiException.fromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/auth/login/'),
+        type: type,
+      ),
+    );
+
+    expect(
+      failure(DioExceptionType.connectionError).message,
+      contains('Unable to reach'),
+    );
+    for (final type in [
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.sendTimeout,
+      DioExceptionType.receiveTimeout,
+    ]) {
+      expect(failure(type).message, contains('timed out'));
+    }
+  });
+
   test('HTTP 400 exposes field validation errors', () {
     final requestOptions = RequestOptions(path: '/health/');
     final error = DioException(
