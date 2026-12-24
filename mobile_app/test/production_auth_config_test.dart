@@ -91,21 +91,27 @@ void main() {
 
   test('AppConfig.normalizeApiBaseUrl appends /api/v1 to bare origins', () {
     expect(
-      AppConfig.normalizeApiBaseUrl('https://attendalert-api.onrender.com'),
-      'https://attendalert-api.onrender.com/api/v1',
-    );
-    expect(
-      AppConfig.normalizeApiBaseUrl('https://attendalert-api.onrender.com/'),
-      'https://attendalert-api.onrender.com/api/v1',
+      AppConfig.normalizeApiBaseUrl(
+        'https://attendalert-api-t18z.onrender.com',
+      ),
+      'https://attendalert-api-t18z.onrender.com/api/v1',
     );
     expect(
       AppConfig.normalizeApiBaseUrl(
-        'https://attendalert-api.onrender.com/api/v1/',
+        'https://attendalert-api-t18z.onrender.com/',
       ),
-      'https://attendalert-api.onrender.com/api/v1',
+      'https://attendalert-api-t18z.onrender.com/api/v1',
     );
     expect(
-      AppConfig.isLoopbackUrl('https://attendalert-api.onrender.com/api/v1'),
+      AppConfig.normalizeApiBaseUrl(
+        'https://attendalert-api-t18z.onrender.com/api/v1/',
+      ),
+      'https://attendalert-api-t18z.onrender.com/api/v1',
+    );
+    expect(
+      AppConfig.isLoopbackUrl(
+        'https://attendalert-api-t18z.onrender.com/api/v1',
+      ),
       isFalse,
     );
     expect(AppConfig.isLoopbackUrl('http://127.0.0.1:8000/api/v1'), isTrue);
@@ -130,7 +136,7 @@ void main() {
               final tokenStore = ref.watch(secureTokenStorageProvider);
               final dio = Dio(
                 BaseOptions(
-                  baseUrl: 'https://attendalert-api.onrender.com/api/v1',
+                  baseUrl: 'https://attendalert-api-t18z.onrender.com/api/v1',
                 ),
               );
               dio.interceptors.add(
@@ -255,7 +261,8 @@ void main() {
     addTearDown(container.dispose);
 
     final realDio = container.read(apiClientProvider);
-    realDio.options.baseUrl = 'https://attendalert-api.onrender.com/api/v1';
+    realDio.options.baseUrl =
+        'https://attendalert-api-t18z.onrender.com/api/v1';
     realDio.httpClientAdapter = _MockAdapter((options) {
       if (options.path == '/auth/profile/') {
         if (options.headers['Authorization'] == 'Bearer expired-token') {

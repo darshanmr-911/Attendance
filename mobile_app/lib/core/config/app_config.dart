@@ -9,11 +9,11 @@ class AppConfig {
 
   static const localApiBaseUrl = 'http://127.0.0.1:8000/api/v1';
   static const defaultProductionApiBaseUrl =
-      'https://attendalert-api.onrender.com/api/v1';
+      'https://attendalert-api-t18z.onrender.com/api/v1';
 
   /// Normalizes an API base URL so both bare domains
-  /// (`https://attendalert-api.onrender.com`) and versioned URLs
-  /// (`https://attendalert-api.onrender.com/api/v1/`) resolve consistently to
+  /// (`https://attendalert-api-t18z.onrender.com`) and versioned URLs
+  /// (`https://attendalert-api-t18z.onrender.com/api/v1/`) resolve consistently to
   /// `<origin>/api/v1`.
   static String normalizeApiBaseUrl(String rawUrl) {
     var trimmed = rawUrl.trim();

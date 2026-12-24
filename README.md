@@ -35,7 +35,7 @@ The link below works once a signed release containing `app-release.apk` is publi
 5. Tap **Install**, open **AttendAlert**, and sign in with your staff email and password.
 
 **Production backend connection:**
-- Release builds enforce HTTPS (`kReleaseMode` rejects cleartext HTTP) and connect to the configured production API (`--dart-define=API_BASE_URL=https://<your-render-service>.onrender.com`, defaulting to `https://attendalert-api.onrender.com/api/v1`).
+- Release builds enforce HTTPS (`kReleaseMode` rejects cleartext HTTP) and connect to the configured production API (`--dart-define=API_BASE_URL=https://<your-render-service>.onrender.com`, defaulting to `https://attendalert-api-t18z.onrender.com/api/v1`).
 - Backend health check: `GET /api/v1/health/` (`{"status": "healthy", "application": "AttendAlert"}`).
 
 Once deployed, the phone uses HTTPS directly. No USB, development tools, or running laptop are needed. Disable the browser’s install permission after installation. The old V1.0.0 debug APK uses a different signing certificate. Preserve any local data before uninstalling it. Signed updates require the same release key and a higher build number.
