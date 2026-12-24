@@ -18,7 +18,7 @@ bool _isPublicPath(String path) =>
 final apiClientProvider = Provider<Dio>((ref) {
   final apiUri = Uri.parse(AppConfig.apiBaseUrl);
 
-  if (kReleaseMode && apiUri.scheme != 'https') {
+  if (kReleaseMode && !AppConfig.isProductionApi(apiUri)) {
     throw StateError(
       'AttendAlert requires an HTTPS API URL in release builds.',
     );
@@ -28,7 +28,8 @@ final apiClientProvider = Provider<Dio>((ref) {
   final baseOptions = BaseOptions(
     baseUrl: AppConfig.apiBaseUrl,
     connectTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 15),
+    // Allow a sleeping Render service to start without replaying a POST.
+    receiveTimeout: const Duration(seconds: kReleaseMode ? 90 : 15),
     headers: const {'Accept': 'application/json'},
   );
 

@@ -35,6 +35,19 @@ class AppConfig {
       ? normalizeApiBaseUrl(_configuredApiBaseUrl)
       : (kReleaseMode ? defaultProductionApiBaseUrl : localApiBaseUrl);
 
+  static bool isProductionApi(Uri uri) =>
+      uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty &&
+      !isLoopbackUrl(uri.toString()) &&
+      !uri.host.startsWith('127.') &&
+      !const {
+        '10.0.2.2',
+        '10.0.3.2',
+        '0.0.0.0',
+        'localhost.',
+      }.contains(uri.host);
+
   static bool isLoopbackUrl(String url) {
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
     return host == '127.0.0.1' || host == 'localhost' || host == '::1';

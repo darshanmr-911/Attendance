@@ -67,6 +67,28 @@ ResponseBody _json(Object? payload, int statusCode) {
 }
 
 void main() {
+  test('release API rejects local and emulator endpoints', () {
+    for (final host in [
+      'localhost',
+      '127.0.0.1',
+      '[::1]',
+      '10.0.2.2',
+      '10.0.3.2',
+    ]) {
+      expect(AppConfig.isProductionApi(Uri.parse('https://$host')), isFalse);
+    }
+    expect(
+      AppConfig.isProductionApi(Uri.parse('http://api.example.org')),
+      isFalse,
+    );
+    expect(
+      AppConfig.isProductionApi(
+        Uri.parse(AppConfig.defaultProductionApiBaseUrl),
+      ),
+      isTrue,
+    );
+  });
+
   test('AppConfig.normalizeApiBaseUrl appends /api/v1 to bare origins', () {
     expect(
       AppConfig.normalizeApiBaseUrl('https://attendalert-api.onrender.com'),
@@ -141,10 +163,7 @@ void main() {
                   }, 200);
                 }
                 if (options.path == '/health/') {
-                  expect(
-                    options.headers.containsKey('Authorization'),
-                    isFalse,
-                  );
+                  expect(options.headers.containsKey('Authorization'), isFalse);
                   return _json({
                     'status': 'healthy',
                     'application': 'AttendAlert',
@@ -224,54 +243,49 @@ void main() {
     },
   );
 
-  test(
-    'apiClientProvider automatically refreshes an expired 401 access token and retries',
-    () async {
-      var refreshCalled = false;
-      final refreshStorage = _InMemoryTokenStorage({
-        'jwt_access_token': 'expired-token',
-        'jwt_refresh_token': 'valid-refresh',
-      });
-      final container = ProviderContainer(
-        overrides: [
-          secureTokenStorageProvider.overrideWithValue(refreshStorage),
-        ],
-      );
-      addTearDown(container.dispose);
+  test('apiClientProvider automatically refreshes an expired 401 access token and retries', () async {
+    var refreshCalled = false;
+    final refreshStorage = _InMemoryTokenStorage({
+      'jwt_access_token': 'expired-token',
+      'jwt_refresh_token': 'valid-refresh',
+    });
+    final container = ProviderContainer(
+      overrides: [secureTokenStorageProvider.overrideWithValue(refreshStorage)],
+    );
+    addTearDown(container.dispose);
 
-      final realDio = container.read(apiClientProvider);
-      realDio.options.baseUrl = 'https://attendalert-api.onrender.com/api/v1';
-      realDio.httpClientAdapter = _MockAdapter((options) {
-        if (options.path == '/auth/profile/') {
-          if (options.headers['Authorization'] == 'Bearer expired-token') {
-            return _json({'detail': 'Token is expired'}, 401);
-          }
-          if (options.headers['Authorization'] == 'Bearer rotated-access') {
-            return _json({
-              'id': '00000000-0000-0000-0000-000000000010',
-              'email': 'hod@college.edu',
-              'full_name': 'HOD User',
-              'role': 'hod',
-            }, 200);
-          }
+    final realDio = container.read(apiClientProvider);
+    realDio.options.baseUrl = 'https://attendalert-api.onrender.com/api/v1';
+    realDio.httpClientAdapter = _MockAdapter((options) {
+      if (options.path == '/auth/profile/') {
+        if (options.headers['Authorization'] == 'Bearer expired-token') {
+          return _json({'detail': 'Token is expired'}, 401);
         }
-        if (options.path == '/auth/refresh/') {
-          refreshCalled = true;
+        if (options.headers['Authorization'] == 'Bearer rotated-access') {
           return _json({
-            'access': 'rotated-access',
-            'refresh': 'rotated-refresh',
+            'id': '00000000-0000-0000-0000-000000000010',
+            'email': 'hod@college.edu',
+            'full_name': 'HOD User',
+            'role': 'hod',
           }, 200);
         }
-        return _json({'detail': 'Unexpected'}, 404);
-      });
+      }
+      if (options.path == '/auth/refresh/') {
+        refreshCalled = true;
+        return _json({
+          'access': 'rotated-access',
+          'refresh': 'rotated-refresh',
+        }, 200);
+      }
+      return _json({'detail': 'Unexpected'}, 404);
+    });
 
-      final profileResp = await realDio.get<Map<String, dynamic>>(
-        '/auth/profile/',
-      );
-      expect(refreshCalled, isTrue);
-      expect(profileResp.statusCode, 200);
-      expect(await refreshStorage.readAccessToken(), 'rotated-access');
-      expect(await refreshStorage.readRefreshToken(), 'rotated-refresh');
-    },
-  );
+    final profileResp = await realDio.get<Map<String, dynamic>>(
+      '/auth/profile/',
+    );
+    expect(refreshCalled, isTrue);
+    expect(profileResp.statusCode, 200);
+    expect(await refreshStorage.readAccessToken(), 'rotated-access');
+    expect(await refreshStorage.readRefreshToken(), 'rotated-refresh');
+  });
 }
