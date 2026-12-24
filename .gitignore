@@ -37,3 +37,8 @@ ios/.symlinks/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Android release credentials
+*.jks
+*.keystore
+**/key.properties

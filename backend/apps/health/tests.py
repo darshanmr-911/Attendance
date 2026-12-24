@@ -1,3 +1,6 @@
+from unittest.mock import patch
+
+from django.db import OperationalError
 from django.test import SimpleTestCase
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -6,6 +9,12 @@ from config.settings.base import parse_database_url
 
 
 class HealthCheckTests(APITestCase):
+    def test_database_failure_returns_generic_unavailable(self):
+        with patch("apps.health.views.connection.cursor", side_effect=OperationalError("private")):
+            response = self.client.get("/api/v1/health/")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable"})
+
     def test_health_check_is_public_and_returns_expected_payload(self):
         response = self.client.get("/api/v1/health/")
 
