@@ -1,6 +1,7 @@
 databases:
   - name: attendalert-db
     databaseName: attendalert
+    ipAllowList: []
     user: attendalert_user
     plan: free
 
