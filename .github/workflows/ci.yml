@@ -243,14 +243,25 @@ jobs:
           adb shell input keyevent 82
           adb install app-release.apk
           adb shell am start -W -n com.attendalert.attend_alert/.MainActivity
-          for attempt in {1..10}; do
-            sleep 3
-            adb shell uiautomator dump /sdcard/window.xml || continue
-            if adb exec-out cat /sdcard/window.xml | grep -E 'Sign in to manage|Log in' > /dev/null; then
+          # Flutter draws into a surface. A short-lived UIAutomator session
+          # can end before its accessibility tree receives the first frame.
+          if ! command -v tesseract >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          fi
+          for attempt in {1..6}; do
+            sleep 4
+            adb exec-out screencap -p > "$RUNNER_TEMP/login.png"
+            tesseract "$RUNNER_TEMP/login.png" "$RUNNER_TEMP/login" --psm 11
+            if grep -Eiq 'Welcome back|Sign in to manage' "$RUNNER_TEMP/login.txt" &&
+               grep -Eiq 'Email address|Password|Log in' "$RUNNER_TEMP/login.txt"; then
               echo "AttendAlert login screen verified on API 35"
               exit 0
             fi
           done
+          cat "$RUNNER_TEMP/login.txt"
+          adb shell dumpsys window | grep mCurrentFocus || true
+          adb logcat -d -s AndroidRuntime:E flutter:E | tail -30
           exit 1
       - name: Verify draft asset before publishing
         if: github.event_name == 'push'
