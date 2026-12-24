@@ -2,6 +2,7 @@ name: AttendAlert CI
 
 on:
   push:
+    tags: ["v*"]
     branches: [main]
   pull_request:
     branches: [main]
@@ -18,6 +19,18 @@ jobs:
     name: Django checks and tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: attendalert_ci
+          POSTGRES_USER: attendalert_ci
+          # Ephemeral runner service, never used outside this job.
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U attendalert_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     defaults:
       run:
         working-directory: backend
@@ -92,6 +105,13 @@ jobs:
           )
           PY
 
+      - name: Migrate disposable PostgreSQL and check readiness
+        env:
+          DATABASE_URL: postgres://attendalert_ci:${{ github.run_id }}@127.0.0.1:5432/attendalert_ci
+        run: |
+          python manage.py migrate --noinput
+          python manage.py shell -c "from django.db import connection; from django.test import Client; assert connection.vendor == 'postgresql'; assert Client(HTTP_HOST='localhost').get('/api/v1/health/').status_code == 200"
+
       - name: Run backend tests
         run: python manage.py test
 
@@ -109,7 +129,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2.23.0
         with:
-          flutter-version: '3.47.5'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
 
@@ -124,3 +144,72 @@ jobs:
 
       - name: Build Android debug APK
         run: flutter build apk --debug
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [backend, mobile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile_app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release tag and production readiness
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+          [[ "$GITHUB_REF_NAME" == "v${version%+*}" ]]
+          url=$(sed -n "s|^ *'\(https://[^']*/api/v1\)';$|\1|p" lib/core/config/app_config.dart)
+          test -n "$url"
+          curl --fail --silent --show-error --max-time 100 --retry 2 "$url/health/" |
+            jq -e '.status == "healthy" and .application == "AttendAlert"'
+          login=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$url/auth/login/")
+          [[ "$login" == 400 ]]
+          code=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$url/people/students/")
+          [[ "$code" == 401 || "$code" == 403 ]]
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+      - run: flutter pub get
+      - name: Build with the existing Android key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.jks" android/key.properties' EXIT
+          printf %s "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
+          unset KEYSTORE STORE_PASS KEY_PASS KEY_ALIAS
+          flutter build apk --release
+      - name: Verify package, certificate and version
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          cp build/app/outputs/flutter-apk/app-release.apk .
+          "$tools" verify --print-certs app-release.apk |
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 0d5436ab1f75a21f927201bbf44c5f7fd7647259489d3bc396ffc2fdac862607'
+          version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+          "$(dirname "$tools")/aapt" dump badging app-release.apk |
+            grep -F "package: name='com.attendalert.attend_alert' versionCode='${version#*+}' versionName='${version%+*}'"
+          sha256sum app-release.apk
+      - name: Verify draft asset before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" app-release.apk --verify-tag --draft --generate-notes
+          gh release download "$GITHUB_REF_NAME" --pattern app-release.apk --dir "$RUNNER_TEMP"
+          cmp app-release.apk "$RUNNER_TEMP/app-release.apk"
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/app-release.apk" -o "$RUNNER_TEMP/latest.apk"
+          cmp app-release.apk "$RUNNER_TEMP/latest.apk"
