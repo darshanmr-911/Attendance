@@ -222,12 +222,21 @@ jobs:
       - name: Install signed APK and verify Android login screen
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           sdkmanager "emulator" "system-images;android-35;default;x86_64"
-          echo no | avdmanager create avd -n smoke -k "system-images;android-35;default;x86_64"
+          echo no | avdmanager create avd --force -n smoke --device pixel_6 -p "$ANDROID_AVD_HOME/smoke.avd" -k "system-images;android-35;default;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx smoke
           sudo chown "$USER" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'adb emu kill || true' EXIT
-          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || {
+          for attempt in {1..100}; do
+            kill -0 "$!" 2>/dev/null || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1 || {
             tail -50 "$RUNNER_TEMP/emulator.log"
             exit 1
           }
