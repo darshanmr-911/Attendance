@@ -13,6 +13,7 @@ from .models import SmsNotification
 from .serializers import SmsNotificationSerializer
 from .services import (
     E164_PHONE_PATTERN,
+    REVIEW_STATES,
     refresh_sms_delivery_status,
     retry_due_sms_notifications,
     retry_sms_notification,
@@ -90,7 +91,7 @@ class SmsNotificationViewSet(ReadOnlyModelViewSet):
                     )
                 }
             )
-        scoped_qs = self.get_queryset().filter(
+        scoped_qs = self.get_queryset().exclude(provider_status__in=REVIEW_STATES).filter(
             status__in=(
                 SmsNotification.Status.PENDING,
                 SmsNotification.Status.FAILED,

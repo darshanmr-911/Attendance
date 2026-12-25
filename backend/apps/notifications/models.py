@@ -1,3 +1,4 @@
+from django.core.validators import RegexValidator
 from django.db import models
 
 from apps.assignments.models import TeachingAssignment
@@ -57,3 +58,18 @@ class SmsNotification(models.Model):
 
     def __str__(self):
         return f"{self.notification_type} SMS for {self.student_id}: {self.status}"
+
+
+class GuardianSmsConsent(models.Model):
+    student = models.ForeignKey(Student, on_delete=models.PROTECT)
+    phone = models.CharField(max_length=16, validators=[
+        RegexValidator(r"^\+[1-9][0-9]{7,14}$", "Use E.164 format.")
+    ])
+    evidence_reference = models.CharField(max_length=180)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    revoked = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=("student", "phone"), name="one_consent_per_student_phone"
+        )]

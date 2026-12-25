@@ -158,6 +158,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.authentication.devices.DeviceAuthentication",
         "apps.authentication.local_single_teacher.LocalSingleTeacherAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [

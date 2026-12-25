@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import SmsNotification
+from .models import GuardianSmsConsent, SmsNotification
 
 
 @admin.register(SmsNotification)
@@ -24,4 +24,14 @@ class SmsNotificationAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(GuardianSmsConsent)
+class ConsentAdmin(admin.ModelAdmin):
+    list_display = ("student", "phone", "recorded_at", "revoked")
+    list_filter = ("revoked",)
+    search_fields = ("student__student_id", "phone")
+
+    def has_delete_permission(self, request, obj=None):
         return False

@@ -146,6 +146,13 @@ class StudentSerializer(serializers.ModelSerializer):
         return _normalize_student_phone(value)
 
     def validate(self, attrs):
+        if "guardians" not in attrs:
+            primary = attrs.get("guardian_phone", getattr(self.instance, "guardian_phone", ""))
+            other = attrs.get("additional_guardian_phone", getattr(self.instance, "additional_guardian_phone", ""))
+            if primary and primary == other:
+                raise serializers.ValidationError(
+                    {"additional_guardian_phone": "Use a distinct guardian phone number."}
+                )
         if "guardians" in attrs:
             guardians = attrs["guardians"]
             if not guardians:
@@ -336,6 +343,8 @@ class StudentSerializer(serializers.ModelSerializer):
 
 def _normalize_student_phone(value):
     value = re.sub(r"[\s().-]", "", value)
+    if value.startswith("+91") and len(value) != 13:
+        raise serializers.ValidationError("Enter 10 digits after +91.")
     if value and not re.fullmatch(r"\+[1-9]\d{7,14}", value):
         raise serializers.ValidationError(
             "Enter a valid phone number in international format, such as +919876543210."

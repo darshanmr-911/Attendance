@@ -3,7 +3,11 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import LoginView, LogoutView, ProfileView
 
+from .enrollment import EnrollDevice, RevokeDevice
+
 urlpatterns = [
+    path("devices/enroll/", EnrollDevice.as_view()),
+    path("devices/revoke/", RevokeDevice.as_view()),
     path("login/", LoginView.as_view(), name="auth-login"),
     path("refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("logout/", LogoutView.as_view(), name="auth-logout"),

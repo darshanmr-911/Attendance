@@ -1,7 +1,10 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from .models import User
+from django.core.exceptions import PermissionDenied
+from django.utils import timezone
+
+from .models import TeacherDevice, User
 
 
 @admin.register(User)
@@ -25,3 +28,24 @@ class UserAdmin(DjangoUserAdmin):
         ),
     )
     readonly_fields = ("date_joined", "updated_at")
+
+
+@admin.register(TeacherDevice)
+class DeviceAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "issued_at", "enrolled_at", "revoked_at")
+    fields = readonly_fields = ("user", "issued_at", "expires_at", "enrolled_at", "revoked_at")
+    actions = ("revoke",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.action(description="Revoke selected devices or unused codes", permissions=["change"])
+    def revoke(self, request, queryset):
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        queryset.filter(revoked_at=None).update(
+            revoked_at=timezone.now(), code_digest=None, token_digest=None
+        )

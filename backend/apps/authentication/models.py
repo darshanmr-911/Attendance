@@ -35,3 +35,16 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.email
+
+
+class TeacherDevice(models.Model):
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="devices")
+    code_digest = models.CharField(max_length=64, unique=True, null=True, editable=False)
+    token_digest = models.CharField(max_length=64, unique=True, null=True, editable=False)
+    issued_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    enrolled_at = models.DateTimeField(null=True, editable=False)
+    revoked_at = models.DateTimeField(null=True, editable=False)
+
+    def __str__(self):
+        return f"Teacher device {self.pk}"
