@@ -59,6 +59,8 @@ class TeacherWorkspace(models.Model):
     institution = models.CharField(max_length=100)
     verified_at = models.DateTimeField(auto_now_add=True)
     sms_daily_limit = models.PositiveSmallIntegerField(default=0)
+    sms_day = models.DateField(null=True, editable=False)
+    sms_used = models.PositiveIntegerField(default=0, editable=False)
 
 
 class EmailLink(models.Model):

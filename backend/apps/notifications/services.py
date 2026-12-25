@@ -167,6 +167,32 @@ def queue_attendance_notification(record, *, submission_id=None):
 REVIEW_STATES = ("submitting", "unknown")
 
 
+def reserve_attempt(notification):
+    """Charge every provider attempt, including retries, inside the claim transaction."""
+    from apps.authentication.models import TeacherWorkspace
+
+    teacher = notification.assignment.teacher
+    workspace = TeacherWorkspace.objects.select_for_update().filter(
+        user_id=teacher.user_id
+    ).first() if teacher else None
+    if not workspace:
+        return not notification.student.workspace_id and not settings.SMS_REQUIRE_VERIFIED_ACCOUNT
+    if (notification.notification_type != SmsNotification.Type.ATTENDANCE
+            or not workspace.verified_at or not teacher.user.is_active or not teacher.is_active
+            or workspace.department_id != notification.student.workspace_id
+            or workspace.department_id != teacher.department_id
+            or not notification.assignment.is_active):
+        return False
+    today = timezone.localdate()
+    if workspace.sms_day != today:
+        workspace.sms_day, workspace.sms_used = today, 0
+    if workspace.sms_used >= min(workspace.sms_daily_limit, 50):
+        return False
+    workspace.sms_used += 1
+    workspace.save(update_fields=["sms_day", "sms_used"])
+    return True
+
+
 def send_sms_notification(notification_id, *, ignore_backoff=False):
     """Attempt delivery once and persist only provider-confirmed success."""
     with transaction.atomic():
@@ -218,6 +244,14 @@ def send_sms_notification(notification_id, *, ignore_backoff=False):
                 notification.next_retry_at = None
                 notification.save(update_fields=("status", "provider_status", "last_error", "next_retry_at", "updated_at"))
                 return notification
+
+        if not reserve_attempt(notification):
+            notification.status = SmsNotification.Status.FAILED
+            notification.provider_status = "blocked"
+            notification.last_error = "Verified account and available daily SMS allowance required."
+            notification.next_retry_at = None
+            notification.save(update_fields=["status", "provider_status", "last_error", "next_retry_at", "updated_at"])
+            return notification
 
         # Persist the claim before network I/O. A crash after acceptance must
         # never cause a second automatic send on recovery.

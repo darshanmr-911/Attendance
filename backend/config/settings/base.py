@@ -280,3 +280,5 @@ RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
 EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip()
 ACCOUNT_MAIL_LIVE = False
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+SMS_REQUIRE_VERIFIED_ACCOUNT = False

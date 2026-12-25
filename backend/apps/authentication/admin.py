@@ -49,3 +49,18 @@ class DeviceAdmin(admin.ModelAdmin):
         queryset.filter(revoked_at=None).update(
             revoked_at=timezone.now(), code_digest=None, token_digest=None
         )
+
+
+from .models import TeacherWorkspace
+
+
+@admin.register(TeacherWorkspace)
+class TeacherWorkspaceAdmin(admin.ModelAdmin):
+    list_display = ("user", "institution", "sms_daily_limit", "sms_day", "sms_used")
+    readonly_fields = ("user", "institution", "department", "verified_at", "sms_day", "sms_used")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
