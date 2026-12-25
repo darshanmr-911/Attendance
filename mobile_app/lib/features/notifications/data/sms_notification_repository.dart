@@ -77,7 +77,10 @@ class SmsNotification {
   final DateTime? deliveredAt;
   final DateTime? createdAt;
 
-  bool get canRetry => status == 'failed' || status == 'pending';
+  bool get canRetry =>
+      providerStatus != 'submitting' &&
+      providerStatus != 'unknown' &&
+      (status == 'failed' || status == 'pending');
 
   bool get canRefreshStatus =>
       status == 'sent' && providerMessageId.isNotEmpty;

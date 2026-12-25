@@ -8,9 +8,10 @@ from django.conf import settings
 
 
 class SmsProviderError(Exception):
-    def __init__(self, message, *, response=None):
+    def __init__(self, message, *, response=None, uncertain=False):
         super().__init__(message)
         self.response = response or {}
+        self.uncertain = uncertain
 
 
 class TwilioSmsProvider:
@@ -50,7 +51,7 @@ class TwilioSmsProvider:
         message_id = payload.get("sid")
         if not 200 <= status_code < 300 or not message_id:
             raise SmsProviderError(
-                "The SMS provider did not confirm the message.", response=payload
+                "The SMS provider did not confirm the message.", response=payload, uncertain=True
             )
         return str(message_id), payload
 
@@ -88,10 +89,10 @@ class TwilioSmsProvider:
             payload = self._decode_response(error.read())
             raise SmsProviderError(
                 payload.get("message", "Twilio rejected the SMS request."),
-                response=payload,
+                response=payload, uncertain=error.code >= 500,
             ) from error
         except (URLError, TimeoutError, OSError) as error:
-            raise SmsProviderError("Could not reach the SMS provider.") from error
+            raise SmsProviderError("Could not reach the SMS provider.", uncertain=True) from error
         return status_code, payload
 
     @staticmethod

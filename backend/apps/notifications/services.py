@@ -14,7 +14,7 @@ from apps.assignments.models import TeachingAssignment
 from apps.attendance.models import AttendanceRecord
 from apps.people.models import Student
 
-from .models import SmsNotification
+from .models import GuardianSmsConsent, SmsNotification
 from .providers import SmsProviderError, get_sms_provider
 
 logger = logging.getLogger(__name__)
@@ -128,15 +128,24 @@ def queue_attendance_notification(record, *, submission_id=None):
     recipients = student.get_guardian_phones()
     status_label = record.get_status_display().upper()
     body = (
-        f"AttendAlert: {student.full_name} is marked {status_label} "
-        f"for {assignment.subject.name} (Period {period_number}) "
-        f"on {record.date:%d %b %Y}."
+        f"Dear Parent, your ward {student.full_name} was {status_label} "
+        f"for {assignment.subject.name} during period {period_number} "
+        f"on {record.date:%d %b %Y}. — AttendAlert"
     )
     if not recipients:
         recipients = [""]
 
     notifications = []
     for recipient in recipients:
+        # Also recognize notifications saved with the older status-specific key.
+        existing = SmsNotification.objects.filter(
+            student=student, assignment__subject_id=assignment.subject_id,
+            attendance_date=record.date, period=period_number, recipient=recipient,
+            notification_type=SmsNotification.Type.ATTENDANCE,
+        ).first()
+        if existing:
+            notifications.append(existing)
+            continue
         recipient_key = hashlib.sha256(recipient.encode()).hexdigest()[:16]
         notification, _created = _queue_notification(
             student=student,
@@ -146,13 +155,16 @@ def queue_attendance_notification(record, *, submission_id=None):
             body=body,
             recipient=recipient,
             idempotency_key=(
-                f"attendance:{assignment.pk}:{student.pk}:"
+                f"attendance:subject:{assignment.subject_id}:{student.pk}:"
                 f"{record.date.isoformat()}:p{period_number}:"
-                f"{record.status}:{recipient_key}"
+                f"{recipient_key}"
             ),
         )
         notifications.append(notification)
     return notifications
+
+
+REVIEW_STATES = ("submitting", "unknown")
 
 
 def send_sms_notification(notification_id, *, ignore_backoff=False):
@@ -189,14 +201,40 @@ def send_sms_notification(notification_id, *, ignore_backoff=False):
             )
             return notification
 
+        if notification.provider_status in REVIEW_STATES:
+            return notification
+        if notification.notification_type == SmsNotification.Type.ATTENDANCE:
+            record = notification.attendance_record
+            consented = GuardianSmsConsent.objects.filter(
+                student=notification.student, phone=notification.recipient,
+                revoked=False,
+            ).exclude(evidence_reference="").exists()
+            if (not consented or not notification.student.is_active
+                    or notification.recipient not in notification.student.get_guardian_phones()
+                    or record is None or record.status != notification.attendance_status):
+                notification.status = SmsNotification.Status.FAILED
+                notification.provider_status = "blocked"
+                notification.last_error = "Check guardian consent, contact and current attendance before retrying."
+                notification.next_retry_at = None
+                notification.save(update_fields=("status", "provider_status", "last_error", "next_retry_at", "updated_at"))
+                return notification
+
+        # Persist the claim before network I/O. A crash after acceptance must
+        # never cause a second automatic send on recovery.
         notification.attempt_count += 1
+        notification.provider_status = "submitting"
+        notification.next_retry_at = None
+        notification.save(update_fields=("attempt_count", "provider_status", "next_retry_at", "updated_at"))
+
+    with transaction.atomic():
+        notification = SmsNotification.objects.select_for_update().get(pk=notification_id)
         try:
             message_id, response = get_sms_provider().send(
                 notification.recipient, notification.body
             )
             if not message_id or not isinstance(response, dict):
                 raise SmsProviderError(
-                    "The SMS provider did not confirm the message."
+                    "The SMS provider did not confirm the message.", uncertain=True
                 )
         except SmsProviderError as error:
             notification.status = SmsNotification.Status.FAILED
@@ -210,6 +248,10 @@ def send_sms_notification(notification_id, *, ignore_backoff=False):
                 if notification.attempt_count < settings.SMS_MAX_ATTEMPTS
                 else None
             )
+            if error.uncertain:
+                notification.provider_status = "unknown"
+                notification.last_error = "Delivery uncertain. Check Twilio before sending again."
+                notification.next_retry_at = None
             logger.error(
                 "Twilio SMS delivery failed for notification %s (attempt %s/%s): %s",
                 notification.pk,
@@ -217,19 +259,12 @@ def send_sms_notification(notification_id, *, ignore_backoff=False):
                 settings.SMS_MAX_ATTEMPTS,
                 notification.last_error,
             )
-        except Exception as error:
+        except Exception:
             notification.status = SmsNotification.Status.FAILED
-            notification.provider_status = "error"
-            notification.last_error = f"Unexpected delivery error: {error}"[:500]
-            notification.provider_response = {}
-            notification.next_retry_at = (
-                timezone.now() + timedelta(seconds=settings.SMS_RETRY_INTERVAL_SECONDS)
-                if notification.attempt_count < settings.SMS_MAX_ATTEMPTS
-                else None
-            )
-            logger.exception(
-                "Unexpected SMS delivery error for notification %s", notification.pk
-            )
+            notification.provider_status = "unknown"
+            notification.last_error = "Delivery uncertain. Check Twilio before sending again."
+            notification.next_retry_at = None
+            logger.error("Unconfirmed delivery for notification %s", notification.pk)
         else:
             now = timezone.now()
             provider_state = str(response.get("status") or "accepted").lower()[:32]
@@ -287,6 +322,8 @@ def send_sms_notification(notification_id, *, ignore_backoff=False):
 def retry_sms_notification(notification_id):
     """Manually retry a single pending or failed SMS notification immediately."""
     notification = SmsNotification.objects.get(pk=notification_id)
+    if notification.provider_status in REVIEW_STATES:
+        raise ValidationError({"detail": "Submission in progress or unconfirmed. Check Twilio."})
     if notification.status in {
         SmsNotification.Status.SENT,
         SmsNotification.Status.DELIVERED,
@@ -448,7 +485,7 @@ def queue_attendance_shortage_notifications():
 
 def retry_due_sms_notifications(*, queryset=None, ignore_backoff=False):
     base_qs = queryset if queryset is not None else SmsNotification.objects.all()
-    due = base_qs.filter(attempt_count__lt=settings.SMS_MAX_ATTEMPTS)
+    due = base_qs.exclude(provider_status__in=REVIEW_STATES).filter(attempt_count__lt=settings.SMS_MAX_ATTEMPTS)
     if ignore_backoff:
         due = due.filter(
             status__in=(
