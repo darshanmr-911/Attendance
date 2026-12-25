@@ -60,7 +60,7 @@ class _StudentManagementScreenState
               key: const Key('student-search'),
               controller: _searchController,
               decoration: InputDecoration(
-                labelText: 'Search by name or registration number',
+                labelText: 'Search by name, USN or roll number',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _search.isEmpty
                     ? null
@@ -541,6 +541,7 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
               _field(_studentId, 'USN / Register number'),
               DropdownButtonFormField<int>(
                 initialValue: _classId,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Department · Year · Semester · Section',
                   helperText:
@@ -551,7 +552,7 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
                     DropdownMenuItem(
                       value: item.id,
                       child: SizedBox(
-                        width: 340,
+                        width: double.infinity,
                         child: Text(
                           item.label,
                           maxLines: 2,
@@ -609,9 +610,7 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
 
   Widget _buildGuardianCard(BuildContext context, int index) {
     final draft = _guardians[index];
-    final heading = index == 0
-        ? 'Primary guardian'
-        : 'Guardian ${index + 1}';
+    final heading = index == 0 ? 'Primary guardian' : 'Guardian ${index + 1}';
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
@@ -662,6 +661,9 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
               validator: (value) {
                 final normalized = _normalizedPhone(value ?? '');
                 if (normalized.isEmpty) return 'Guardian phone is required';
+                if (normalized.startsWith('+91') && normalized.length != 13) {
+                  return 'Enter 10 digits after +91';
+                }
                 if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(normalized)) {
                   return 'Enter a valid international phone number';
                 }
@@ -734,19 +736,19 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
       for (var index = 0; index < _guardians.length; index++)
         StudentGuardianContact(
           name: _guardians[index].name.text.trim(),
-          phone: _guardians[index].phone.text.trim(),
+          phone: _normalizedPhone(_guardians[index].phone.text),
           relationship: _guardians[index].relationship.text.trim(),
           isPrimary: index == 0,
         ),
     ];
     final student = ManagedStudent(
       id: old?.id ?? 0,
-      studentId: _studentId.text.trim(),
+      studentId: _studentId.text.trim().toUpperCase(),
       classSectionId: _classId!,
       rollNumber: _rollNumber.text.trim(),
       fullName: _fullName.text.trim(),
       email: _email.text.trim(),
-      phone: _phone.text.trim(),
+      phone: _normalizedPhone(_phone.text),
       guardianName: guardianContacts.first.name,
       guardianPhone: guardianContacts.first.phone,
       additionalGuardianPhone: guardianContacts.length > 1
