@@ -1,6 +1,6 @@
 # AttendAlert teacher preview
 
-Install the signed **AttendAlert Preview** APK from the [prerelease](https://github.com/darshanmr-911/Attendance/releases/tag/preview-v1.1.0-rc.1). It has its own Android application ID and secure storage. Keep the stable installation if needed. Both apps use the **live database**. Use the verification class for demonstrations.
+Install the signed **AttendAlert Preview** APK from the [prerelease](https://github.com/darshanmr-911/Attendance/releases/tag/preview-v1.1.0-rc.2). It has its own Android application ID and secure storage. Keep the stable installation if needed. Both apps use the **live database**. Use the verification class for demonstrations.
 
 ## Enroll one phone
 

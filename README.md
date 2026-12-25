@@ -1,6 +1,6 @@
 # AttendAlert
 
-**Teacher preview branch** · [Enrollment, revocation and SMS setup](TEACHER_PREVIEW.md) · [Preview APK](https://github.com/darshanmr-911/Attendance/releases/download/preview-v1.1.0-rc.1/app-release.apk)
+**Teacher preview branch** · [Enrollment, revocation and SMS setup](TEACHER_PREVIEW.md) · [Preview APK](https://github.com/darshanmr-911/Attendance/releases/download/preview-v1.1.0-rc.2/app-release.apk)
 
 ![AttendAlert CI](https://github.com/darshanmr-911/Attendance/actions/workflows/ci.yml/badge.svg?branch=main)
 

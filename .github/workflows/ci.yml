@@ -243,6 +243,8 @@ jobs:
             exit 1
           }
           adb shell input keyevent 82
+          # Let Android finish initializing before bringing up the Flutter activity.
+          sleep 10
           adb install app-release.apk
           adb shell am start -W -n com.attendalert.attend_alert.preview/com.attendalert.attend_alert.MainActivity
           # Flutter draws into a surface. A short-lived UIAutomator session
@@ -251,8 +253,16 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
           fi
-          for attempt in {1..6}; do
+          for attempt in {1..10}; do
             sleep 4
+            focus=$(adb shell dumpsys window | grep mCurrentFocus || true)
+            if [[ "$focus" == *"Application Not Responding: com.android.launcher3}"* ]]; then
+              echo "Restarting the emulator launcher after a Quickstep ANR"
+              adb shell am force-stop com.android.launcher3
+              adb shell am start -W -n com.attendalert.attend_alert.preview/com.attendalert.attend_alert.MainActivity
+              continue
+            fi
+            [[ "$focus" == *"com.attendalert.attend_alert.preview/"* ]] || continue
             adb exec-out screencap -p > "$RUNNER_TEMP/login.png"
             tesseract "$RUNNER_TEMP/login.png" "$RUNNER_TEMP/login" --psm 11
             if grep -Eiq 'Enroll this device|one-time teacher code' "$RUNNER_TEMP/login.txt" &&
