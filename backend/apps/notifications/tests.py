@@ -16,7 +16,7 @@ from apps.assignments.models import TeachingAssignment
 from apps.attendance.models import AttendanceRecord
 from apps.people.models import Student, StudentGuardian, StudentSubjectEnrollment, TeacherProfile
 
-from .models import SmsNotification
+from .models import GuardianSmsConsent, SmsNotification
 from .providers import SmsProviderError, TwilioSmsProvider
 from .services import (
     queue_attendance_notification,
@@ -27,6 +27,11 @@ from .services import (
 )
 
 User = get_user_model()
+
+
+def consent(student):
+    for phone in student.get_guardian_phones():
+        GuardianSmsConsent.objects.create(student=student, phone=phone, evidence_reference="fixture")
 
 
 class TwilioProviderTests(TestCase):
@@ -230,6 +235,7 @@ class SmsNotificationServiceTests(TestCase):
     ):
         self.student.additional_guardian_phone = "+15551234567"
         self.student.save(update_fields=("additional_guardian_phone",))
+        consent(self.student)
         provider = Mock()
         provider.send.side_effect = [
             ("SM-PARENT-1", {"sid": "SM-PARENT-1"}),
@@ -266,7 +272,7 @@ class SmsNotificationServiceTests(TestCase):
             body = call.args[1]
             self.assertIn("Student One", body)
             self.assertIn("Programming", body)
-            self.assertIn("ABSENT", body)
+            self.assertEqual(body, f"Dear Parent, your ward Student One was ABSENT for Programming during period 1 on {self.absence.date:%d %b %Y}. — AttendAlert")
             self.assertIn(self.absence.date.strftime("%d %b %Y"), body)
 
     @override_settings(
@@ -362,6 +368,24 @@ class SmsNotificationServiceTests(TestCase):
             1,
         )
         provider.send.assert_called_once()
+
+
+    @override_settings(SMS_ATTENDANCE_NOTIFICATIONS_ENABLED=True)
+    @patch("apps.notifications.services.get_sms_provider")
+    def test_consent_and_uncertain_delivery_block_duplicate_sends(self, provider):
+        with self.captureOnCommitCallbacks(execute=True):
+            item = queue_attendance_notification(self.absence)[0]
+        item.refresh_from_db()
+        self.assertEqual(item.provider_status, "blocked")
+        provider.assert_not_called()
+        consent(self.student)
+        provider.return_value.send.side_effect = SmsProviderError("timeout", uncertain=True)
+        send_sms_notification(item.pk, ignore_backoff=True)
+        item.refresh_from_db()
+        self.assertEqual(item.provider_status, "unknown")
+        self.assertIsNone(item.next_retry_at)
+        send_sms_notification(item.pk, ignore_backoff=True)
+        provider.return_value.send.assert_called_once()
 
 
 class SmsNotificationHistoryApiTests(APITestCase):
@@ -492,6 +516,7 @@ class SmsNotificationHistoryApiTests(APITestCase):
         get_provider.return_value = provider
         meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
 
+        consent(student)
         # 1. Mark PRESENT for Period 2 -> 3 SMS sent (one per guardian)
         with self.captureOnCommitCallbacks(execute=True):
             created_present = self.client.post(
@@ -517,7 +542,7 @@ class SmsNotificationHistoryApiTests(APITestCase):
         self.assertIn("Kavya Rao", first_body)
         self.assertIn("PRESENT", first_body)
         self.assertIn("Digital Circuits", first_body)
-        self.assertIn("Period 2", first_body)
+        self.assertEqual(first_body, "Dear Parent, your ward Kavya Rao was PRESENT for Digital Circuits during period 2 on 15 Sep 2026. — AttendAlert")
         self.assertIn("15 Sep 2026", first_body)
 
         # 2. Delete and re-create the exact same PRESENT record for Period 2 -> 0 duplicate SMS!
@@ -540,7 +565,7 @@ class SmsNotificationHistoryApiTests(APITestCase):
         self.assertEqual(provider.send.call_count, 3)
         self.assertEqual(SmsNotification.objects.count(), 3)
 
-        # 3. Update status from PRESENT to ABSENT on Period 2 -> 3 new ABSENT SMS sent
+        # Corrections retain the original single notification per recipient.
         with self.captureOnCommitCallbacks(execute=True):
             updated_absent = self.client.patch(
                 f"/api/v1/attendance/records/{recreated.data['id']}/",
@@ -549,9 +574,8 @@ class SmsNotificationHistoryApiTests(APITestCase):
                 **meta,
             )
         self.assertEqual(updated_absent.status_code, status.HTTP_200_OK)
-        self.assertEqual(provider.send.call_count, 6)
-        self.assertIn("ABSENT", provider.send.call_args_list[3].args[1])
-        self.assertIn("Period 2", provider.send.call_args_list[3].args[1])
+        self.assertEqual(provider.send.call_count, 3)
+        self.assertEqual(updated_absent.data["status"], "absent")
 
         # 4. LATE status does not trigger attendance SMS
         with self.captureOnCommitCallbacks(execute=True):
@@ -568,12 +592,12 @@ class SmsNotificationHistoryApiTests(APITestCase):
                 **meta,
             )
         self.assertEqual(late_resp.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(provider.send.call_count, 6)
+        self.assertEqual(provider.send.call_count, 3)
 
         # 5. Local single-teacher SMS history returns unmasked recipient, body, subject, and period
         history = self.client.get("/api/v1/notifications/sms/", {"period": 2}, **meta)
         self.assertEqual(history.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(history.data), 6)
+        self.assertEqual(len(history.data), 3)
         self.assertEqual(history.data[0]["subject_name"], "Digital Circuits")
         self.assertEqual(history.data[0]["period"], 2)
         self.assertTrue(history.data[0]["recipient"].startswith("+9198765"))
@@ -625,6 +649,7 @@ class SmsNotificationHistoryApiTests(APITestCase):
         StudentSubjectEnrollment.objects.create(student=student, subject=subject)
         meta = {"REMOTE_ADDR": "127.0.0.1", "HTTP_HOST": "127.0.0.1"}
 
+        consent(student)
         # First attempt fails due to Twilio outage
         failing_provider = Mock()
         failing_provider.send.side_effect = SmsProviderError(
@@ -695,7 +720,12 @@ class SmsNotificationHistoryApiTests(APITestCase):
         self.assertIsNotNone(refreshed.data["delivered_at"])
 
         # Bulk retry-failed endpoint retries another failed notification
+        student.additional_guardian_phone = "+919876522222"
+        student.save()
+        GuardianSmsConsent.objects.create(student=student, phone=student.additional_guardian_phone, evidence_reference="fixture")
         second_failed = SmsNotification.objects.create(
+            attendance_record=notification.attendance_record,
+            attendance_status=notification.attendance_status,
             student=student,
             assignment=assignment,
             notification_type=SmsNotification.Type.ATTENDANCE,

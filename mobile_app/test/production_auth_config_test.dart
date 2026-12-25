@@ -245,6 +245,28 @@ void main() {
     },
   );
 
+  test('a revoked device is cleared without a JWT retry', () async {
+    final storage = _InMemoryTokenStorage({'device': 'a' * 43});
+    final container = ProviderContainer(
+      overrides: [secureTokenStorageProvider.overrideWithValue(storage)],
+    );
+    addTearDown(container.dispose);
+    final dio = container.read(apiClientProvider);
+    var calls = 0;
+    dio.httpClientAdapter = _MockAdapter((options) {
+      calls++;
+      expect(options.headers['Authorization'], 'Device ${'a' * 43}');
+      return _json({'detail': 'Device access revoked.'}, 401);
+    });
+    await expectLater(
+      dio.get<Object?>('/auth/profile/'),
+      throwsA(isA<DioException>()),
+    );
+    expect(await storage.readDevice(), isNull);
+    expect(container.read(deviceRevokedProvider).value, 1);
+    expect(calls, 1);
+  });
+
   test('apiClientProvider automatically refreshes an expired 401 access token and retries', () async {
     var refreshCalled = false;
     final refreshStorage = _InMemoryTokenStorage({

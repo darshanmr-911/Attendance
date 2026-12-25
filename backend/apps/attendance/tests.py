@@ -248,11 +248,13 @@ class AttendanceRecordApiTests(APITestCase):
     def test_batch_submission_sends_one_sms_per_guardian_without_duplicates(
         self, get_provider
     ):
-        from apps.notifications.models import SmsNotification
+        from apps.notifications.models import GuardianSmsConsent, SmsNotification
 
         self.student.guardian_phone = "+919876543210"
         self.student.additional_guardian_phone = "+919123456789"
         self.student.save(update_fields=("guardian_phone", "additional_guardian_phone"))
+        for phone in self.student.get_guardian_phones():
+            GuardianSmsConsent.objects.create(student=self.student, phone=phone, evidence_reference="fixture")
         provider = Mock()
         provider.send.side_effect = [
             ("SM-1", {"sid": "SM-1"}),
