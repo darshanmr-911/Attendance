@@ -1,5 +1,7 @@
 # AttendAlert
 
+**Teacher preview branch** · [Enrollment, revocation and SMS setup](TEACHER_PREVIEW.md) · [Preview APK](https://github.com/darshanmr-911/Attendance/releases/download/preview-v1.1.0-rc.1/app-release.apk)
+
 ![AttendAlert CI](https://github.com/darshanmr-911/Attendance/actions/workflows/ci.yml/badge.svg?branch=main)
 
 AttendAlert is a college attendance management platform with a Flutter mobile application and a Django REST Framework API. In production (HTTPS), multiple HODs and teachers sign in with email/password JWT authentication against a PostgreSQL-backed Django deployment, with encrypted mobile token storage, automatic token refresh, department/assignment data isolation, and Twilio parent SMS alerts. For private local development on `127.0.0.1`, loopback-only single-teacher mode opens directly to the dashboard without requiring a local database server.
@@ -9,7 +11,7 @@ AttendAlert is a college attendance management platform with a Flutter mobile ap
 - **Mobile:** Flutter, Dart, Material 3 (`material_ui`), Riverpod, Dio, GoRouter, `flutter_secure_storage`
 - **Backend:** Python, Django, Django REST Framework, PostgreSQL (`DATABASE_URL` / `psycopg`), Simple JWT, WhiteNoise, Gunicorn, `django-filter`, `drf-spectacular`, Twilio REST API
 
-## Android APK Download
+## Stable Android APK Download
 
 The link below works once a signed release containing `app-release.apk` is published. Check [Releases](https://github.com/darshanmr-911/Attendance/releases) for availability.
 

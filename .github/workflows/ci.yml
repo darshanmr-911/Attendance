@@ -3,8 +3,8 @@ name: AttendAlert CI
 on:
   workflow_dispatch:
   push:
-    tags: ["v*"]
-    branches: [main]
+    tags: ["preview-v*"]
+    branches: [feature/login-free-attendance]
   pull_request:
     branches: [main]
 
@@ -122,7 +122,9 @@ jobs:
           python manage.py migrate --noinput
           python manage.py shell -c "from django.db import connection; from django.test import Client; assert connection.vendor == 'postgresql'; assert Client(HTTP_HOST='localhost').get('/api/v1/health/').status_code == 200"
 
-      - name: Run backend tests
+      - name: Run backend tests on isolated PostgreSQL
+        env:
+          DATABASE_URL: postgres://attendalert_ci:${{ github.run_id }}@127.0.0.1:5432/attendalert_ci
         run: python manage.py test
 
   mobile:
@@ -157,7 +159,7 @@ jobs:
         run: flutter build apk --debug
 
   release:
-    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/preview-v')
     needs: [backend, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -175,15 +177,15 @@ jobs:
       - name: Check release tag and production readiness
         if: github.event_name == 'push'
         run: |
-          git merge-base --is-ancestor HEAD origin/main
+          git merge-base --is-ancestor HEAD origin/feature/login-free-attendance
           version=$(awk '/^version:/ {print $2}' pubspec.yaml)
-          [[ "$GITHUB_REF_NAME" == "v${version%+*}" ]]
+          [[ "$GITHUB_REF_NAME" == "preview-v${version%+*}" ]]
           url=$(sed -n "s|^ *'\(https://[^']*/api/v1\)';$|\1|p" lib/core/config/app_config.dart)
           test -n "$url"
           curl --fail --silent --show-error --max-time 100 --retry 2 "$url/health/" |
             jq -e '.status == "healthy" and .application == "AttendAlert"'
-          login=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$url/auth/login/")
-          [[ "$login" == 400 ]]
+          enroll=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$url/auth/devices/enroll/")
+          [[ "$enroll" == 400 ]]
           code=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$url/people/students/")
           [[ "$code" == 401 || "$code" == 403 ]]
       - uses: subosito/flutter-action@v2.23.0
@@ -216,10 +218,10 @@ jobs:
           echo "0d5436ab1f75a21f927201bbf44c5f7fd7647259489d3bc396ffc2fdac862607  $RUNNER_TEMP/signer.der" | sha256sum --check
           version=$(awk '/^version:/ {print $2}' pubspec.yaml)
           "$(dirname "$tools")/aapt" dump badging app-release.apk |
-            grep -F "package: name='com.attendalert.attend_alert' versionCode='${version#*+}' versionName='${version%+*}'"
+            grep -F "package: name='com.attendalert.attend_alert.preview' versionCode='${version#*+}' versionName='${version%+*}'"
           sha256sum app-release.apk
           stat -c '%s bytes' app-release.apk
-      - name: Install signed APK and verify Android login screen
+      - name: Install signed APK and verify Android enrollment screen
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           export ANDROID_USER_HOME="$RUNNER_TEMP/android-home"
@@ -242,7 +244,7 @@ jobs:
           }
           adb shell input keyevent 82
           adb install app-release.apk
-          adb shell am start -W -n com.attendalert.attend_alert/.MainActivity
+          adb shell am start -W -n com.attendalert.attend_alert.preview/com.attendalert.attend_alert.MainActivity
           # Flutter draws into a surface. A short-lived UIAutomator session
           # can end before its accessibility tree receives the first frame.
           if ! command -v tesseract >/dev/null; then
@@ -253,9 +255,9 @@ jobs:
             sleep 4
             adb exec-out screencap -p > "$RUNNER_TEMP/login.png"
             tesseract "$RUNNER_TEMP/login.png" "$RUNNER_TEMP/login" --psm 11
-            if grep -Eiq 'Welcome back|Sign in to manage' "$RUNNER_TEMP/login.txt" &&
-               grep -Eiq 'Email address|Password|Log in' "$RUNNER_TEMP/login.txt"; then
-              echo "AttendAlert login screen verified on API 35"
+            if grep -Eiq 'Enroll this device|one-time teacher code' "$RUNNER_TEMP/login.txt" &&
+               grep -Eiq 'Enrollment code|Enroll device' "$RUNNER_TEMP/login.txt"; then
+              echo "AttendAlert enrollment screen verified on API 35"
               exit 0
             fi
           done
@@ -268,11 +270,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" app-release.apk --verify-tag --draft --generate-notes
+          gh release create "$GITHUB_REF_NAME" app-release.apk --verify-tag --draft --prerelease --latest=false \
+            --title "AttendAlert ${GITHUB_REF_NAME#preview-v} • Teacher preview" \
+            --notes "Installs alongside stable. Requires an administrator-issued one-time enrollment code. Uses the live database. SMS remains disabled. See the [enrollment guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/TEACHER_PREVIEW.md)."
           gh release download "$GITHUB_REF_NAME" --pattern app-release.apk --dir "$RUNNER_TEMP"
           cmp app-release.apk "$RUNNER_TEMP/app-release.apk"
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
-          status=$(curl -fsSL --write-out '%{http_code}' --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/app-release.apk" -o "$RUNNER_TEMP/latest.apk")
-          echo "Permanent download HTTP $status"
+          gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
+          status=$(curl -fsSL --write-out '%{http_code}' --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/app-release.apk" -o "$RUNNER_TEMP/latest.apk")
+          echo "Prerelease download HTTP $status"
           test "$status" = 200
           cmp app-release.apk "$RUNNER_TEMP/latest.apk"

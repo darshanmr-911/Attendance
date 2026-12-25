@@ -1,10 +1,14 @@
 # AttendAlert mobile app
 
-## Install on Android
+## Install the teacher preview
+
+Follow the [device enrollment guide](../TEACHER_PREVIEW.md) for this branch.
+
+## Install stable on Android
 
 [Download app-release.apk](https://github.com/darshanmr-911/Attendance/releases/latest/download/app-release.apk) once the signed release is available. If GitHub returns 404, check [published releases](https://github.com/darshanmr-911/Attendance/releases) for a signed APK. The old debug build uses a different signing certificate.
 
-Open the APK on Android 7 or later and follow the [installation instructions](../README.md#android-apk-download). Sign in with your staff account over HTTPS. USB and a local server are only used for development.
+Open the APK on Android 7 or later and follow the [installation instructions](../README.md#stable-android-apk-download). Sign in with your staff account over HTTPS. USB and a local server are only used for development.
 
 ## Features
 
