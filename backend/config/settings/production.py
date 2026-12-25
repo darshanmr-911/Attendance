@@ -74,3 +74,6 @@ if any(
     for origin in CORS_ALLOWED_ORIGINS + CSRF_TRUSTED_ORIGINS
 ):
     raise ImproperlyConfigured("Production CORS and CSRF trusted origins must use HTTPS.")
+
+ACCOUNT_MAIL_LIVE = True
+ACCOUNT_ORIGIN = os.getenv("ACCOUNT_ORIGIN", f"https://{RENDER_EXTERNAL_HOSTNAME}").rstrip("/")

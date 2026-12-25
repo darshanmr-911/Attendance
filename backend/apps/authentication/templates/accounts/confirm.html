@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>AttendAlert</title></head>
+<body><main><h1>AttendAlert</h1>
+<form id="confirm" method="post">
+{% if purpose == "verify" %}
+<label>Confirm your registration password <input type="password" required autocomplete="current-password" id="password"></label>
+<button>Verify email</button>
+{% else %}
+<label>New password <input type="password" required autocomplete="new-password" id="password"></label>
+<label>Repeat password <input type="password" required autocomplete="new-password" id="repeat"></label>
+<button>Reset password</button>
+{% endif %}
+</form><p id="notice" role="status"></p></main>
+<script nonce="{{ nonce }}">
+const token = location.hash.slice(1);
+history.replaceState(null, '', location.pathname);
+const form = document.querySelector('form'), notice = document.querySelector('#notice');
+if (!token) {form.hidden = true; notice.textContent = 'Open the original link in your email.';}
+form.onsubmit = async event => {
+  event.preventDefault();
+  const password = form.querySelector('#password').value;
+  const repeat = form.querySelector('#repeat');
+  if (repeat && repeat.value !== password) {notice.textContent = 'Passwords do not match.'; return;}
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/v1/auth/{{ purpose }}/', {
+      method:'POST', credentials:'omit', redirect:'error', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({token, password, confirm_password:password})
+    });
+    const data = await response.json();
+    notice.textContent = Object.values(data).flat().join(' ');
+    if (response.ok) {form.reset(); form.hidden=true;}
+  } catch { notice.textContent='Could not connect. Try again.'; }
+  finally { button.disabled=false; }
+};
+</script></body></html>

@@ -48,3 +48,32 @@ class TeacherDevice(models.Model):
 
     def __str__(self):
         return f"Teacher device {self.pk}"
+
+
+class TeacherWorkspace(models.Model):
+    user = models.OneToOneField(User, on_delete=models.PROTECT, related_name="workspace")
+    department = models.OneToOneField(
+        "academics.Department", on_delete=models.PROTECT, related_name="workspace"
+    )
+    institution = models.CharField(max_length=100)
+    verified_at = models.DateTimeField(auto_now_add=True)
+    sms_daily_limit = models.PositiveSmallIntegerField(default=0)
+
+
+class EmailLink(models.Model):
+    email = models.EmailField()
+    purpose = models.CharField(max_length=10)
+    digest = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    details = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["email", "purpose"], name="one_current_email_link")
+        ]
+
+
+class MailBudget(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    started = models.DateTimeField()
+    count = models.PositiveIntegerField(default=0)

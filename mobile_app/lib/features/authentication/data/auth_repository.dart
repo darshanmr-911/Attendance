@@ -53,6 +53,28 @@ class AuthRepository {
   final Dio dio;
   final SecureTokenStorage tokenStorage;
 
+  Future<String> requestEmail({
+    required bool reset,
+    required Map<String, String> fields,
+  }) async {
+    try {
+      final response = await dio.post<Map<String, dynamic>>(
+        reset ? '/auth/forgot-password/' : '/auth/register/',
+        data: fields,
+        options: Options(followRedirects: false),
+      );
+      return response.data?['detail'] as String? ??
+          'Check your email for instructions.';
+    } on DioException catch (error) {
+      if ([404, 503].contains(error.response?.statusCode)) {
+        throw const ApiException(
+          'Account emails are not available yet. Please try again later.',
+        );
+      }
+      throw ApiException.fromDio(error);
+    }
+  }
+
   Future<bool> hasSession() => tokenStorage.hasSession();
 
   Future<AuthenticatedProfile> getProfile() async {
@@ -77,10 +99,7 @@ class AuthRepository {
       );
     } on DioException catch (error) {
       if (error.response?.statusCode == 401) {
-        throw const ApiException(
-          'Invalid email or password.',
-          statusCode: 401,
-        );
+        throw const ApiException('Invalid email or password.', statusCode: 401);
       }
       throw ApiException.fromDio(error);
     }

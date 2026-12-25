@@ -271,3 +271,11 @@ LOGGING = {
         "django.security": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     },
 }
+
+# Never infer the origin of an emailed link from a request Host header.
+ACCOUNT_ORIGIN = os.getenv("ACCOUNT_ORIGIN", "http://localhost:8000").rstrip("/")
+PUBLIC_REGISTRATION_ENABLED = env_bool("PUBLIC_REGISTRATION_ENABLED", False)
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip()
+ACCOUNT_MAIL_LIVE = False
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"

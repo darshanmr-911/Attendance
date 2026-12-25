@@ -1,3 +1,4 @@
+from apps.authentication.accounts import account_page
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import (
@@ -7,6 +8,7 @@ from drf_spectacular.views import (
 )
 
 urlpatterns = [
+    path("account/verify/", account_page, {"purpose": "verify"}),
     path("admin/", admin.site.urls),
     path("api/<str:version>/health/", include("apps.health.urls")),
     path("api/<str:version>/auth/", include("apps.authentication.urls")),

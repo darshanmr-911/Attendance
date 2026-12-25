@@ -5,6 +5,7 @@ import '../../../core/exceptions/api_exception.dart';
 import '../../../core/shared/widgets/brand_mark.dart';
 import '../../../core/theme/theme_mode_controller.dart';
 import '../application/auth_controller.dart';
+import 'account_form.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -24,6 +25,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openForm(bool reset) async {
+    final email = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => AccountForm(reset: reset, email: _emailController.text),
+      ),
+    );
+    if (mounted && email != null) {
+      _emailController.text = email;
+      _passwordController.clear();
+    }
   }
 
   Future<void> _submit() async {
@@ -91,9 +104,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       validator: (value) {
                         final email = value?.trim() ?? '';
                         if (email.isEmpty) return 'Enter your email address.';
-                        if (!RegExp(
-                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                        ).hasMatch(email)) {
+                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(email)) {
                           return 'Enter a valid email address.';
                         }
                         return null;
@@ -124,9 +136,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ),
-                      validator: (value) => (value ?? '').isEmpty
-                          ? 'Enter your password.'
-                          : null,
+                      validator: (value) =>
+                          (value ?? '').isEmpty ? 'Enter your password.' : null,
                     ),
                     if (error != null) ...[
                       const SizedBox(height: 16),
@@ -151,6 +162,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text('Log in'),
+                    ),
+                    TextButton(
+                      onPressed: isLoading ? null : () => _openForm(true),
+                      child: const Text('Forgot Password?'),
+                    ),
+                    OutlinedButton(
+                      onPressed: isLoading ? null : () => _openForm(false),
+                      child: const Text('Create Account'),
                     ),
                   ],
                 ),

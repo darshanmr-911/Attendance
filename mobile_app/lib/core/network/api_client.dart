@@ -11,6 +11,8 @@ final secureTokenStorageProvider = Provider<SecureTokenStorage>(
 );
 
 bool _isPublicPath(String path) =>
+    path.endsWith('/auth/register/') ||
+    path.endsWith('/auth/forgot-password/') ||
     path.endsWith('/health/') ||
     path.endsWith('/auth/login/') ||
     path.endsWith('/auth/refresh/');
