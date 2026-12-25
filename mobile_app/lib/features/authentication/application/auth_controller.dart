@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../attendance/data/attendance_repository.dart';
 import '../../dashboard/dashboard_controller.dart';
 import '../../notifications/data/sms_notification_repository.dart';
@@ -17,6 +18,14 @@ class AuthController extends AsyncNotifier<bool> {
     if (!requiresAuth) {
       return true;
     }
+    final revoked = ref.watch(deviceRevokedProvider);
+    void clearSession() {
+      _invalidateSessionCaches();
+      state = const AsyncData(false);
+    }
+
+    revoked.addListener(clearSession);
+    ref.onDispose(() => revoked.removeListener(clearSession));
     return ref.watch(authRepositoryProvider).hasSession();
   }
 
@@ -33,6 +42,17 @@ class AuthController extends AsyncNotifier<bool> {
       await ref
           .read(authRepositoryProvider)
           .login(email: email, password: password);
+      _invalidateSessionCaches();
+      state = const AsyncData(true);
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+    }
+  }
+
+  Future<void> enroll(String code) async {
+    state = const AsyncLoading();
+    try {
+      await ref.read(authRepositoryProvider).enroll(code);
       _invalidateSessionCaches();
       state = const AsyncData(true);
     } catch (error, stackTrace) {

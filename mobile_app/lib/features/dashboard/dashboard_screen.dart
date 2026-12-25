@@ -52,15 +52,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (requiresAuth)
             IconButton(
               key: const Key('dashboard-logout'),
-              tooltip: 'Log out',
+              tooltip: 'Remove device',
+
               onPressed: () async {
                 try {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Remove this device?'),
+                      content: const Text(
+                        'A new enrollment code will be required. If offline, ask the administrator to revoke this device.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: const Text('Remove device'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true || !mounted) return;
                   await ref.read(authControllerProvider.notifier).logout();
                 } catch (error) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(error.toString())),
-                  );
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(error.toString())));
                 }
               },
               icon: const Icon(Icons.logout),
@@ -260,9 +280,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           child: Text(
                             _saveError!,
                             style: TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onErrorContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onErrorContainer,
                             ),
                           ),
                         ),
@@ -483,9 +503,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.check),
-          label: Text(
-            _saving ? 'Saving attendance…' : 'Save attendance',
-          ),
+          label: Text(_saving ? 'Saving attendance…' : 'Save attendance'),
         ),
       ],
     );
@@ -513,9 +531,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         student.fullName,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      Text(
-                        'Roll ${student.rollNumber} · ${student.studentId}',
-                      ),
+                      Text('Roll ${student.rollNumber} · ${student.studentId}'),
                     ],
                   ),
                 ),
@@ -573,10 +589,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         value: 'present',
                         child: Text('Present'),
                       ),
-                      DropdownMenuItem(
-                        value: 'absent',
-                        child: Text('Absent'),
-                      ),
+                      DropdownMenuItem(value: 'absent', child: Text('Absent')),
                       DropdownMenuItem(value: 'late', child: Text('Late')),
                       DropdownMenuItem(
                         value: 'excused',
@@ -587,9 +600,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ? null
                         : (value) {
                             if (value == null) return;
-                            setState(
-                              () => _editedStatuses[student.id] = value,
-                            );
+                            setState(() => _editedStatuses[student.id] = value);
                           },
                   ),
                 ),

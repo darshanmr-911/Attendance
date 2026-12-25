@@ -10,7 +10,14 @@ final secureTokenStorageProvider = Provider<SecureTokenStorage>(
   (ref) => SecureTokenStorage(),
 );
 
+final deviceRevokedProvider = Provider<ValueNotifier<int>>((ref) {
+  final signal = ValueNotifier(0);
+  ref.onDispose(signal.dispose);
+  return signal;
+});
+
 bool _isPublicPath(String path) =>
+    path.endsWith('/auth/devices/enroll/') ||
     path.endsWith('/health/') ||
     path.endsWith('/auth/login/') ||
     path.endsWith('/auth/refresh/');
@@ -77,8 +84,11 @@ final apiClientProvider = Provider<Dio>((ref) {
         if (_isPublicPath(options.path)) {
           options.headers.remove('Authorization');
         } else {
+          final device = await storage.readDevice();
           final token = await storage.readAccessToken();
-          if (token != null && token.isNotEmpty) {
+          if (device != null && device.isNotEmpty) {
+            options.headers['Authorization'] = 'Device $device';
+          } else if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           } else {
             options.headers.remove('Authorization');
@@ -115,6 +125,15 @@ final apiClientProvider = Provider<Dio>((ref) {
           );
         }
 
+        final auth = requestOptions.headers['Authorization'];
+        if (statusCode == 401 && auth is String && auth.startsWith('Device ')) {
+          if (auth == 'Device ${await storage.readDevice()}') {
+            await storage.removeDevice();
+            ref.read(deviceRevokedProvider).value++;
+          }
+          handler.next(error);
+          return;
+        }
         final shouldRefresh =
             statusCode == 401 &&
             !_isPublicPath(requestOptions.path) &&

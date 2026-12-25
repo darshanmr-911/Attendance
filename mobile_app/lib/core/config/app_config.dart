@@ -53,7 +53,7 @@ class AppConfig {
     return host == '127.0.0.1' || host == 'localhost' || host == '::1';
   }
 
-  /// Production release builds and any non-loopback API URL require JWT login.
+  /// Production release builds and any non-loopback API URL require authentication.
   /// Local debug loopback sessions remain direct-to-dashboard unless
   /// `--dart-define=REQUIRE_AUTH=true` is passed.
   static bool get requiresAuthentication =>

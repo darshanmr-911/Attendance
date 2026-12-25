@@ -16,6 +16,17 @@ class _InMemoryTokenStorage extends SecureTokenStorage {
     : _store = Map<String, String>.from(initial ?? {});
 
   final Map<String, String> _store;
+  @override
+  Future<String?> readDevice() async => _store['device'];
+  @override
+  Future<void> saveDevice(String value) async {
+    _store['device'] = value;
+  }
+
+  @override
+  Future<void> removeDevice() async {
+    _store.remove('device');
+  }
 
   @override
   Future<String?> readAccessToken() async => _store['jwt_access_token'];
@@ -118,7 +129,7 @@ void main() {
   });
 
   testWidgets(
-    'production auth flow handles invalid login, JWT login, token refresh, and logout',
+    'production opens enrollment once, handles a bad code and revokes access',
     (tester) async {
       final storage = _InMemoryTokenStorage();
       var logoutCalled = false;
@@ -143,11 +154,11 @@ void main() {
                 InterceptorsWrapper(
                   onRequest: (options, handler) async {
                     if (!options.path.endsWith('/health/') &&
-                        !options.path.endsWith('/auth/login/') &&
+                        !options.path.endsWith('/auth/devices/enroll/') &&
                         !options.path.endsWith('/auth/refresh/')) {
-                      final token = await tokenStore.readAccessToken();
+                      final token = await tokenStore.readDevice();
                       if (token != null) {
-                        options.headers['Authorization'] = 'Bearer $token';
+                        options.headers['Authorization'] = 'Device $token';
                       }
                     }
                     handler.next(options);
@@ -155,18 +166,14 @@ void main() {
                 ),
               );
               dio.httpClientAdapter = _MockAdapter((options) {
-                if (options.path == '/auth/login/') {
+                if (options.path == '/auth/devices/enroll/') {
                   final body = options.data as Map<String, dynamic>;
-                  if (body['password'] != 'CorrectPass@123!') {
+                  if (body['code'] != 'valid-code') {
                     return _json({
-                      'detail':
-                          'No active account found with the given credentials',
-                    }, 401);
+                      'detail': 'Invalid or expired enrollment code.',
+                    }, 400);
                   }
-                  return _json({
-                    'access': 'prod-access-1',
-                    'refresh': 'prod-refresh-1',
-                  }, 200);
+                  return _json({'token': 'a' * 43}, 201);
                 }
                 if (options.path == '/health/') {
                   expect(options.headers.containsKey('Authorization'), isFalse);
@@ -178,7 +185,7 @@ void main() {
                 if (options.path == '/dashboard/summary/') {
                   expect(
                     options.headers['Authorization'],
-                    'Bearer prod-access-1',
+                    'Device ${'a' * 43}',
                   );
                   return _json({
                     'role': 'hod',
@@ -199,7 +206,7 @@ void main() {
                     'recent_activity': <Object>[],
                   }, 200);
                 }
-                if (options.path == '/auth/logout/') {
+                if (options.path == '/auth/devices/revoke/') {
                   logoutCalled = true;
                   return _json(null, 205);
                 }
@@ -213,38 +220,27 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      expect(find.text('Welcome back'), findsOneWidget);
-
-      await tester.enterText(
-        find.byKey(const Key('login-email')),
-        'hod@college.edu',
-      );
-      await tester.enterText(
-        find.byKey(const Key('login-password')),
-        'wrong-pass',
-      );
-      await tester.tap(find.text('Log in'));
+      expect(find.text('Enroll this device'), findsOneWidget);
+      expect(find.text('Log in'), findsNothing);
+      await tester.enterText(find.byKey(const Key('device-code')), 'bad-code');
+      await tester.tap(find.text('Enroll device'));
       await tester.pumpAndSettle();
-
-      expect(find.text('Invalid email or password.'), findsOneWidget);
-      expect(find.text('hod@college.edu'), findsOneWidget);
-
+      expect(find.text('Invalid or expired enrollment code.'), findsOneWidget);
       await tester.enterText(
-        find.byKey(const Key('login-password')),
-        'CorrectPass@123!',
+        find.byKey(const Key('device-code')),
+        'valid-code',
       );
-      await tester.tap(find.text('Log in'));
+      await tester.tap(find.text('Enroll device'));
       await tester.pumpAndSettle();
-
       expect(find.text('Dashboard'), findsOneWidget);
-      expect(find.byTooltip('Log out'), findsOneWidget);
-      expect(await storage.readAccessToken(), 'prod-access-1');
-
-      await tester.tap(find.byTooltip('Log out'));
+      expect(await storage.readDevice(), 'a' * 43);
+      await tester.tap(find.byTooltip('Remove device'));
       await tester.pumpAndSettle();
-
+      await tester.tap(find.text('Remove device'));
+      await tester.pumpAndSettle();
       expect(logoutCalled, isTrue);
-      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text('Enroll this device'), findsOneWidget);
+      expect(await storage.readDevice(), isNull);
       expect(await storage.hasSession(), isFalse);
     },
   );

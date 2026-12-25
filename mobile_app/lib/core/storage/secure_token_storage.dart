@@ -74,7 +74,17 @@ class SecureTokenStorage {
     await _writeKey(AppConstants.refreshTokenKey, refreshToken);
   }
 
+  static const _deviceKey = 'attendalert_teacher_device_v1';
+
+  Future<String?> readDevice() => _readKey(_deviceKey);
+
+  Future<void> saveDevice(String value) =>
+      _storage.write(key: _deviceKey, value: value);
+
+  Future<void> removeDevice() => _deleteKey(_deviceKey);
+
   Future<void> clear() async {
+    await _deleteKey(_deviceKey);
     await _deleteKey(AppConstants.accessTokenKey);
     await _deleteKey(AppConstants.refreshTokenKey);
   }

@@ -53,7 +53,24 @@ class AuthRepository {
   final Dio dio;
   final SecureTokenStorage tokenStorage;
 
-  Future<bool> hasSession() => tokenStorage.hasSession();
+  Future<bool> hasSession() async =>
+      (await tokenStorage.readDevice())?.isNotEmpty ?? false;
+
+  Future<void> enroll(String code) async {
+    try {
+      final response = await dio.post<Map<String, dynamic>>(
+        '/auth/devices/enroll/',
+        data: {'code': code.trim().toLowerCase()},
+      );
+      final token = response.data?['token'];
+      if (token is! String || token.length != 43) {
+        throw const ApiException('Invalid enrollment response.');
+      }
+      await tokenStorage.saveDevice(token);
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
 
   Future<AuthenticatedProfile> getProfile() async {
     try {
@@ -77,16 +94,27 @@ class AuthRepository {
       );
     } on DioException catch (error) {
       if (error.response?.statusCode == 401) {
-        throw const ApiException(
-          'Invalid email or password.',
-          statusCode: 401,
-        );
+        throw const ApiException('Invalid email or password.', statusCode: 401);
       }
       throw ApiException.fromDio(error);
     }
   }
 
   Future<void> logout() async {
+    if (await tokenStorage.readDevice() != null) {
+      try {
+        await dio.post<void>('/auth/devices/revoke/');
+      } on DioException catch (error) {
+        if (error.response?.statusCode != 401) {
+          throw const ApiException(
+            'Device removed locally. Ask the administrator to revoke it on the server.',
+          );
+        }
+      } finally {
+        await tokenStorage.removeDevice();
+      }
+      return;
+    }
     final refreshToken = await tokenStorage.readRefreshToken();
     try {
       if (refreshToken != null && refreshToken.isNotEmpty) {
