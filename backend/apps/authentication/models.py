@@ -24,6 +24,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         related_name="hod_users",
     )
     is_active = models.BooleanField(default=True)
+    session_version = models.PositiveIntegerField(default=0)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

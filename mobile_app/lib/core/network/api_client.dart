@@ -10,6 +10,12 @@ final secureTokenStorageProvider = Provider<SecureTokenStorage>(
   (ref) => SecureTokenStorage(),
 );
 
+final expiredSessionProvider = Provider<ValueNotifier<int>>((ref) {
+  final signal = ValueNotifier(0);
+  ref.onDispose(signal.dispose);
+  return signal;
+});
+
 bool _isPublicPath(String path) =>
     path.endsWith('/auth/register/') ||
     path.endsWith('/auth/forgot-password/') ||
@@ -56,13 +62,22 @@ final apiClientProvider = Provider<Dio>((ref) {
           data: {'refresh': refreshToken},
         );
         final tokens = AuthTokens.fromJson(response.data ?? {});
+        if (await storage.readRefreshToken() != refreshToken) return null;
         await storage.saveTokens(
           accessToken: tokens.access,
           refreshToken: tokens.refresh,
         );
         return tokens.access;
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 401 ||
+            error.response?.statusCode == 400) {
+          if (await storage.readRefreshToken() == refreshToken) {
+            await storage.clear();
+            ref.read(expiredSessionProvider).value++;
+          }
+        }
+        return null;
       } catch (_) {
-        await storage.clear();
         return null;
       } finally {
         activeRefresh = null;

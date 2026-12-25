@@ -9,6 +9,12 @@ from .models import User
 class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
     username_field = User.USERNAME_FIELD
 
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["session_version"] = user.session_version
+        return token
+
     def validate(self, attrs):
         attrs["email"] = attrs.get("email", "").strip().lower()
         return super().validate(attrs)

@@ -1,4 +1,4 @@
-from .accounts import Register, Verify
+from .accounts import ForgotPassword, Register, ResetPassword, Verify
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
@@ -7,6 +7,8 @@ from .views import LoginView, LogoutView, ProfileView
 from .enrollment import EnrollDevice, RevokeDevice
 
 urlpatterns = [
+    path("forgot-password/", ForgotPassword.as_view()),
+    path("reset/", ResetPassword.as_view()),
     path("register/", Register.as_view()),
     path("verify/", Verify.as_view()),
     path("devices/enroll/", EnrollDevice.as_view()),

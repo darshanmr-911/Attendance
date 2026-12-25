@@ -169,3 +169,59 @@ def account_page(request, purpose):
     )
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+class ForgotPassword(PublicAction):
+    @extend_schema(request=Address, responses={202: Detail})
+    def post(self, request, version):
+        check_mail()
+        form = Address(data=request.data)
+        form.is_valid(raise_exception=True)
+        email = form.validated_data["email"]
+        user = User.objects.filter(email__iexact=email, is_active=True,
+                                   is_staff=False, is_superuser=False, role=User.Role.TEACHER).first()
+        if user:
+            issue(email, "reset", {"user": str(user.pk), "version": user.session_version})
+        else:
+            spend("email:" + email, 3, 3600)
+        return Response({"detail": "If this is an active teacher account, a reset link will arrive shortly."}, status=202)
+
+
+class ResetInput(LinkInput):
+    confirm_password = serializers.CharField(trim_whitespace=False, max_length=128, write_only=True)
+
+
+class ResetPassword(PublicAction):
+    @extend_schema(request=ResetInput, responses={200: Detail})
+    @transaction.atomic
+    def post(self, request, version):
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+        form = ResetInput(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        link = consume(data, "reset")
+        user = User.objects.select_for_update().filter(
+            pk=link.details["user"], email__iexact=link.email, session_version=link.details["version"],
+            is_active=True, is_staff=False, is_superuser=False, role=User.Role.TEACHER,
+        ).first()
+        if not user:
+            raise serializers.ValidationError({"detail": "Request a fresh password reset link."})
+        if data["password"] != data["confirm_password"]:
+            raise serializers.ValidationError({"detail": "Passwords do not match."})
+        from django.core.exceptions import ValidationError
+        try:
+            validate_password(data["password"], user)
+        except ValidationError as exc:
+            raise serializers.ValidationError({"password": exc.messages}) from None
+        user.set_password(data["password"])
+        user.session_version += 1
+        user.save(update_fields=["password", "session_version", "updated_at"])
+        user.devices.filter(revoked_at=None).update(
+            revoked_at=timezone.now(), token_digest=None, code_digest=None,
+        )
+        BlacklistedToken.objects.bulk_create([
+            BlacklistedToken(token=item)
+            for item in OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now())
+        ], ignore_conflicts=True)
+        link.delete()
+        return Response({"detail": "Password reset. Return to AttendAlert and sign in."})

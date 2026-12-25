@@ -5,10 +5,12 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 from drf_spectacular.utils import extend_schema
 
+from .accounts import AccountThrottle
 from .serializers import EmailTokenObtainPairSerializer, LogoutSerializer, ProfileSerializer
 
 
 class LoginView(TokenObtainPairView):
+    throttle_classes = (AccountThrottle,)
     serializer_class = EmailTokenObtainPairSerializer
 
 

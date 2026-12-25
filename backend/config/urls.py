@@ -8,6 +8,7 @@ from drf_spectacular.views import (
 )
 
 urlpatterns = [
+    path("account/reset/", account_page, {"purpose": "reset"}),
     path("account/verify/", account_page, {"purpose": "verify"}),
     path("admin/", admin.site.urls),
     path("api/<str:version>/health/", include("apps.health.urls")),

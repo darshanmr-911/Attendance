@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../attendance/data/attendance_repository.dart';
 import '../../dashboard/dashboard_controller.dart';
 import '../../notifications/data/sms_notification_repository.dart';
@@ -17,6 +18,14 @@ class AuthController extends AsyncNotifier<bool> {
     if (!requiresAuth) {
       return true;
     }
+    final signal = ref.watch(expiredSessionProvider);
+    void expire() {
+      _invalidateSessionCaches();
+      state = const AsyncData(false);
+    }
+
+    signal.addListener(expire);
+    ref.onDispose(() => signal.removeListener(expire));
     return ref.watch(authRepositoryProvider).hasSession();
   }
 
