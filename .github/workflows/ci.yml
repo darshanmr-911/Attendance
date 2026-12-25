@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    branches: [main]
+    branches: [main, feature/login]
   pull_request:
     branches: [main]
 
@@ -123,6 +123,8 @@ jobs:
           python manage.py shell -c "from django.db import connection; from django.test import Client; assert connection.vendor == 'postgresql'; assert Client(HTTP_HOST='localhost').get('/api/v1/health/').status_code == 200"
 
       - name: Run backend tests
+        env:
+          DATABASE_URL: postgres://attendalert_ci:${{ github.run_id }}@127.0.0.1:5432/attendalert_ci
         run: python manage.py test
 
   mobile:
