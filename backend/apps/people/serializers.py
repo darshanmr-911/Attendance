@@ -3,6 +3,7 @@ import re
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
+from apps.authentication.scope import ScopedRelations
 
 from apps.authentication.models import User
 from apps.academics.models import ClassSection
@@ -10,7 +11,7 @@ from apps.academics.models import ClassSection
 from .models import Student, StudentGuardian, StudentSubjectEnrollment, TeacherProfile
 
 
-class TeacherProfileSerializer(serializers.ModelSerializer):
+class TeacherProfileSerializer(ScopedRelations, serializers.ModelSerializer):
     user_id = serializers.UUIDField(read_only=True)
     email = serializers.EmailField(write_only=True)
     full_name = serializers.CharField(max_length=255, write_only=True)
@@ -91,7 +92,7 @@ class TeacherProfileSerializer(serializers.ModelSerializer):
         return instance
 
 
-class StudentGuardianSerializer(serializers.ModelSerializer):
+class StudentGuardianSerializer(ScopedRelations, serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
 
     class Meta:
@@ -115,7 +116,8 @@ class StudentGuardianSerializer(serializers.ModelSerializer):
         return normalized
 
 
-class StudentSerializer(serializers.ModelSerializer):
+class StudentSerializer(ScopedRelations, serializers.ModelSerializer):
+    student_id = serializers.CharField(max_length=32)
     guardians = StudentGuardianSerializer(many=True, required=False)
 
     class Meta:
@@ -129,7 +131,7 @@ class StudentSerializer(serializers.ModelSerializer):
 
     def validate_student_id(self, value):
         value = value.strip().upper()
-        duplicates = Student.objects.filter(student_id__iexact=value)
+        duplicates = Student.objects.filter(student_id__iexact=value, workspace_id=self.scope_id)
         if self.instance:
             duplicates = duplicates.exclude(pk=self.instance.pk)
         if duplicates.exists():
@@ -224,6 +226,7 @@ class StudentSerializer(serializers.ModelSerializer):
             )
         if (
             request
+            and not self.scope_id
             and not getattr(request.user, "is_local_single_teacher", False)
             and request.user.role == User.Role.TEACHER
             and class_section
@@ -244,7 +247,7 @@ class StudentSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         guardians_data = validated_data.pop("guardians", None)
-        student = super().create(validated_data)
+        student = super().create(dict(validated_data, workspace_id=self.scope_id))
         if guardians_data is not None:
             self._replace_guardians(student, guardians_data)
         else:
@@ -352,7 +355,7 @@ def _normalize_student_phone(value):
     return value
 
 
-class StudentSubjectEnrollmentSerializer(serializers.ModelSerializer):
+class StudentSubjectEnrollmentSerializer(ScopedRelations, serializers.ModelSerializer):
     class Meta:
         model = StudentSubjectEnrollment
         fields = ("id", "student", "subject", "enrolled_on", "is_active", "created_at", "updated_at")

@@ -1,11 +1,12 @@
 from rest_framework import serializers
+from apps.authentication.scope import ScopedRelations
 
 from apps.authentication.models import User
 
 from .models import TeachingAssignment
 
 
-class TeachingAssignmentSerializer(serializers.ModelSerializer):
+class TeachingAssignmentSerializer(ScopedRelations, serializers.ModelSerializer):
     class Meta:
         model = TeachingAssignment
         fields = (
@@ -14,6 +15,13 @@ class TeachingAssignmentSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "created_at", "updated_at")
 
     def validate(self, attrs):
+        if self.scope_id:
+            attrs["teacher"] = self.context["request"].user.teacher_profile
+            if self.instance and any(
+                key in attrs and attrs[key] != getattr(self.instance, key)
+                for key in ("class_section", "subject")
+            ):
+                raise serializers.ValidationError("Create a new offering to change class or subject.")
         teacher = attrs.get("teacher", getattr(self.instance, "teacher", None))
         class_section = attrs.get(
             "class_section", getattr(self.instance, "class_section", None)

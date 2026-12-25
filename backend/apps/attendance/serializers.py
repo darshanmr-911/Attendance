@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.authentication.scope import ScopedRelations
 
 from apps.academics.models import Subject
 from apps.assignments.models import TeachingAssignment
@@ -7,7 +8,7 @@ from apps.people.models import StudentSubjectEnrollment
 from .models import AttendanceRecord
 
 
-class AttendanceRecordSerializer(serializers.ModelSerializer):
+class AttendanceRecordSerializer(ScopedRelations, serializers.ModelSerializer):
     assignment = serializers.PrimaryKeyRelatedField(
         queryset=TeachingAssignment.objects.all(),
         required=False,

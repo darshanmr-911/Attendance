@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.authentication.scope import ScopedRelations
 
 from apps.academics.models import ClassSection, Subject
 from apps.assignments.models import TeachingAssignment
@@ -7,13 +8,13 @@ from apps.people.models import Student, StudentSubjectEnrollment
 from .models import AttendanceRecord
 
 
-class AttendanceBatchItemSerializer(serializers.Serializer):
+class AttendanceBatchItemSerializer(ScopedRelations, serializers.Serializer):
     student = serializers.PrimaryKeyRelatedField(queryset=Student.objects.all())
     status = serializers.ChoiceField(choices=AttendanceRecord.Status.choices)
     note = serializers.CharField(max_length=255, allow_blank=True, required=False)
 
 
-class AttendanceBatchSerializer(serializers.Serializer):
+class AttendanceBatchSerializer(ScopedRelations, serializers.Serializer):
     assignment = serializers.PrimaryKeyRelatedField(
         queryset=TeachingAssignment.objects.all(),
         required=False,

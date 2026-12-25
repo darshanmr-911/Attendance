@@ -24,7 +24,8 @@ class Department(TimeStampedModel):
 
 
 class AcademicYear(TimeStampedModel):
-    name = models.CharField(max_length=20, unique=True)
+    workspace = models.ForeignKey(Department, null=True, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=20)
     start_date = models.DateField()
     end_date = models.DateField()
     is_current = models.BooleanField(default=False)
@@ -32,13 +33,21 @@ class AcademicYear(TimeStampedModel):
     class Meta:
         ordering = ("-start_date",)
         constraints = [
+            models.UniqueConstraint(fields=["name"], condition=models.Q(workspace__isnull=True),
+                                    name="legacy_academics_unique"),
+            models.UniqueConstraint(fields=["workspace", "name"], name="private_academics_unique"),
             models.CheckConstraint(
                 condition=Q(end_date__gt=models.F("start_date")),
                 name="academic_year_end_after_start",
             ),
             models.UniqueConstraint(
+                fields=("workspace",),
+                condition=Q(is_current=True, workspace__isnull=False),
+                name="private_current_year",
+            ),
+            models.UniqueConstraint(
                 fields=("is_current",),
-                condition=Q(is_current=True),
+                condition=Q(is_current=True, workspace__isnull=True),
                 name="one_current_academic_year",
             ),
         ]

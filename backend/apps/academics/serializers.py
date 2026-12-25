@@ -1,11 +1,12 @@
 from rest_framework import serializers
+from apps.authentication.scope import ScopedRelations
 
 from apps.authentication.models import User
 
 from .models import AcademicYear, ClassSection, Department, Semester, Subject
 
 
-class DepartmentSerializer(serializers.ModelSerializer):
+class DepartmentSerializer(ScopedRelations, serializers.ModelSerializer):
     class Meta:
         model = Department
         fields = (
@@ -14,7 +15,18 @@ class DepartmentSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "created_at", "updated_at")
 
 
-class AcademicYearSerializer(serializers.ModelSerializer):
+class AcademicYearSerializer(ScopedRelations, serializers.ModelSerializer):
+    name = serializers.CharField(max_length=20)
+
+    def create(self, validated_data):
+        return super().create(dict(validated_data, workspace_id=self.scope_id))
+
+    def validate_name(self, value):
+        matches = AcademicYear.objects.filter(workspace_id=self.scope_id, name=value)
+        if matches.exclude(pk=getattr(self.instance, "pk", None)).exists():
+            raise serializers.ValidationError("Academic year already exists.")
+        return value
+
     class Meta:
         model = AcademicYear
         fields = (
@@ -31,7 +43,7 @@ class AcademicYearSerializer(serializers.ModelSerializer):
             )
 
         is_current = attrs.get("is_current", getattr(self.instance, "is_current", False))
-        current_years = AcademicYear.objects.filter(is_current=True)
+        current_years = AcademicYear.objects.filter(is_current=True, workspace_id=self.scope_id)
         if self.instance:
             current_years = current_years.exclude(pk=self.instance.pk)
         if is_current and current_years.exists():
@@ -41,7 +53,7 @@ class AcademicYearSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class SemesterSerializer(serializers.ModelSerializer):
+class SemesterSerializer(ScopedRelations, serializers.ModelSerializer):
     number = serializers.IntegerField(min_value=1)
 
     class Meta:
@@ -70,7 +82,7 @@ class SemesterSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class ClassSectionSerializer(serializers.ModelSerializer):
+class ClassSectionSerializer(ScopedRelations, serializers.ModelSerializer):
     capacity = serializers.IntegerField(
         min_value=1, max_value=32767, allow_null=True, required=False
     )
@@ -117,7 +129,7 @@ class ClassSectionSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class SubjectSerializer(serializers.ModelSerializer):
+class SubjectSerializer(ScopedRelations, serializers.ModelSerializer):
     credits = serializers.IntegerField(min_value=1, max_value=32767, required=False)
 
     class Meta:

@@ -11,6 +11,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.filters import SearchFilter
 from rest_framework.viewsets import ModelViewSet
 
+from apps.authentication.scope import private_department
 from apps.authentication.models import User
 from apps.authentication.permissions import (
     IsHOD,
@@ -96,6 +97,9 @@ class StudentViewSet(ModelViewSet):
             queryset = self.queryset.filter(
                 class_section__department_id=user.department_id
             )
+        elif private_department(user):
+            scope = private_department(user)
+            queryset = self.queryset.filter(workspace_id=scope, class_section__department_id=scope)
         elif user.role == User.Role.TEACHER:
             queryset = self.queryset.filter(
                 class_section__teaching_assignments__teacher__user=user,

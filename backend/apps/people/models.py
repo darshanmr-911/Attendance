@@ -39,7 +39,8 @@ class TeacherProfile(TimeStampedModel):
 
 
 class Student(TimeStampedModel):
-    student_id = models.CharField(max_length=32, unique=True)
+    workspace = models.ForeignKey(Department, null=True, on_delete=models.PROTECT, related_name="+")
+    student_id = models.CharField(max_length=32)
     class_section = models.ForeignKey(
         ClassSection, on_delete=models.PROTECT, related_name="students"
     )
@@ -56,6 +57,9 @@ class Student(TimeStampedModel):
     class Meta:
         ordering = ("class_section__name", "roll_number")
         constraints = [
+            models.UniqueConstraint(fields=["student_id"], condition=models.Q(workspace__isnull=True),
+                                    name="legacy_people_unique"),
+            models.UniqueConstraint(fields=["workspace", "student_id"], name="private_people_unique"),
             models.UniqueConstraint(
                 fields=("class_section", "roll_number"),
                 name="unique_student_roll_number_per_class",

@@ -2,6 +2,7 @@ from django.db import transaction
 from django.db.models import ProtectedError
 from rest_framework.viewsets import ModelViewSet
 
+from apps.authentication.scope import private_department
 from apps.authentication.models import User
 from apps.authentication.permissions import (
     IsHODOrLocalSingleTeacher,
@@ -36,6 +37,8 @@ class TeachingAssignmentViewSet(ModelViewSet):
         )
 
     def get_permissions(self):
+        if private_department(self.request.user):
+            return [IsHODOrTeacher()]
         if self.action in {"create", "update", "partial_update", "destroy"}:
             permission_class = IsHODOrLocalSingleTeacher
         else:

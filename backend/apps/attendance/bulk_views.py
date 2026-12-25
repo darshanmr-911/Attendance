@@ -45,7 +45,7 @@ class AttendanceBatchView(APIView):
                     "Teachers can only mark attendance for their own active assignments."
                 )
 
-        serializer = AttendanceBatchSerializer(data=request.data)
+        serializer = AttendanceBatchSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         assignment = serializer.validated_data["assignment"]
         if user.role == User.Role.HOD and assignment.class_section.department_id != user.department_id:

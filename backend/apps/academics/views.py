@@ -2,6 +2,7 @@ from django.db.models import ProtectedError
 from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ModelViewSet
 
+from apps.authentication.scope import private_department
 from apps.authentication.models import User
 from apps.authentication.permissions import (
     IsHODOrLocalSingleTeacher,
@@ -22,6 +23,8 @@ from .serializers import (
 
 class HODManagedViewSet(ModelViewSet):
     def get_permissions(self):
+        if private_department(self.request.user):
+            return [IsHODOrTeacher()]
         if self.action in {"create", "update", "partial_update", "destroy"}:
             permission_classes = (IsHODOrLocalSingleTeacher,)
         else:
@@ -61,6 +64,9 @@ class DepartmentViewSet(HODManagedViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        scope = private_department(user)
+        if scope:
+            return self.queryset.filter(pk=scope)
         if is_local_single_teacher(user):
             return self.queryset
         if user.is_superuser:
@@ -76,6 +82,9 @@ class AcademicYearViewSet(HODManagedViewSet):
     queryset = AcademicYear.objects.all()
     serializer_class = AcademicYearSerializer
 
+    def get_queryset(self):
+        return self.queryset.filter(workspace_id=private_department(self.request.user))
+
     def perform_destroy(self, instance):
         if instance.semesters.exists():
             raise ValidationError(
@@ -88,6 +97,9 @@ class SemesterViewSet(HODManagedViewSet):
     queryset = Semester.objects.select_related("academic_year").all()
     serializer_class = SemesterSerializer
 
+    def get_queryset(self):
+        return self.queryset.filter(academic_year__workspace_id=private_department(self.request.user))
+
 
 class ClassSectionViewSet(HODManagedViewSet):
     queryset = ClassSection.objects.select_related(
@@ -98,6 +110,9 @@ class ClassSectionViewSet(HODManagedViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        scope = private_department(user)
+        if scope:
+            return self.queryset.filter(department_id=scope)
         if is_local_single_teacher(user):
             return self.queryset
         if user.is_superuser:
@@ -120,6 +135,9 @@ class SubjectViewSet(HODManagedViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        scope = private_department(user)
+        if scope:
+            return self.queryset.filter(department_id=scope)
         if is_local_single_teacher(user):
             return self.queryset
         if user.is_superuser:
