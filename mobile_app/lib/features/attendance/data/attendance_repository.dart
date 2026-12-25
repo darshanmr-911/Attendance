@@ -54,8 +54,13 @@ class AttendanceRosterQuery {
       other.period == period;
 
   @override
-  int get hashCode =>
-      Object.hash(assignmentId, classSectionId, subjectId, dateParameter, period);
+  int get hashCode => Object.hash(
+    assignmentId,
+    classSectionId,
+    subjectId,
+    dateParameter,
+    period,
+  );
 }
 
 class TeachingAssignment {
@@ -249,7 +254,7 @@ class AttendanceRepository {
   }) async {
     try {
       final newRecords = <Map<String, Object>>[];
-      final edits = <Future<Response<Object?>>>[];
+      final edits = <Future<Response<Object?>> Function()>[];
       final touchedStudentIds = <int>{};
 
       for (final student in roster) {
@@ -260,7 +265,7 @@ class AttendanceRepository {
           newRecords.add({'student': student.id, 'status': status});
         } else {
           edits.add(
-            _dio.patch<Object?>(
+            () => _dio.patch<Object?>(
               '/attendance/records/${student.attendanceRecordId}/',
               data: {'status': status},
             ),
@@ -278,7 +283,7 @@ class AttendanceRepository {
           },
         );
       }
-      await Future.wait(edits);
+      await Future.wait(edits.map((send) => send()));
 
       var smsSent = 0;
       var smsFailed = 0;

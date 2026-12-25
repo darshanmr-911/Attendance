@@ -209,15 +209,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                     ),
                 ],
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() {
-                    _assignmentId = value;
-                    _editedStatuses.clear();
-                    _saveError = null;
-                    _lastSaveSummary = null;
-                  });
-                },
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value == null) return;
+                        setState(() {
+                          _assignmentId = value;
+                          _editedStatuses.clear();
+                          _saveError = null;
+                          _lastSaveSummary = null;
+                        });
+                      },
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -227,7 +229,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 children: [
                   OutlinedButton.icon(
                     key: const Key('attendance-date'),
-                    onPressed: _chooseDate,
+                    onPressed: _saving ? null : _chooseDate,
                     icon: const Icon(Icons.calendar_today_outlined),
                     label: Text('Date: ${_formatDate(_selectedDate)}'),
                   ),
@@ -248,15 +250,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             child: Text('Period $period'),
                           ),
                       ],
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() {
-                          _selectedPeriod = value;
-                          _editedStatuses.clear();
-                          _saveError = null;
-                          _lastSaveSummary = null;
-                        });
-                      },
+                      onChanged: _saving
+                          ? null
+                          : (value) {
+                              if (value == null) return;
+                              setState(() {
+                                _selectedPeriod = value;
+                                _editedStatuses.clear();
+                                _saveError = null;
+                                _lastSaveSummary = null;
+                              });
+                            },
                     ),
                   ),
                 ],
@@ -443,7 +447,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       }
                     }),
               icon: const Icon(Icons.done_all, size: 18),
-              label: const Text('All Present'),
+              label: Text(
+                _studentFilter.isEmpty
+                    ? 'Mark All Present'
+                    : 'Mark visible present',
+              ),
             ),
             TextButton.icon(
               key: const Key('attendance-mark-all-absent'),
@@ -455,7 +463,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       }
                     }),
               icon: const Icon(Icons.person_off_outlined, size: 18),
-              label: const Text('All Absent'),
+              label: Text(
+                _studentFilter.isEmpty
+                    ? 'Mark All Absent'
+                    : 'Mark visible absent',
+              ),
             ),
           ],
         ),
@@ -633,6 +645,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     AttendanceRosterQuery query,
     List<AttendanceStudent> students,
   ) async {
+    if (_saving) return;
     setState(() {
       _saving = true;
       _saveError = null;
