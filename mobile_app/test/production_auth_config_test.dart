@@ -67,6 +67,74 @@ ResponseBody _json(Object? payload, int statusCode) {
 }
 
 void main() {
+  testWidgets('registration and recovery request emails without signing in', (
+    tester,
+  ) async {
+    final storage = _InMemoryTokenStorage();
+    final requests = <String>[];
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.org/api/v1'));
+    dio.httpClientAdapter = _MockAdapter((options) {
+      if (options.method == 'POST') {
+        requests.add(options.path);
+        final data = options.data as Map;
+        expect(data['email'], 'test@example.org');
+        if (options.path.contains('forgot')) {
+          expect(data.keys, ['email']);
+        } else {
+          expect(data['confirm_password'], data['password']);
+        }
+        return _json({'detail': 'Check your inbox'}, 202);
+      }
+      return _json({}, 200);
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          requiresAuthenticationProvider.overrideWithValue(true),
+          secureTokenStorageProvider.overrideWithValue(storage),
+          apiClientProvider.overrideWithValue(dio),
+        ],
+        child: const AttendAlertApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    for (final reset in [false, true]) {
+      await tap(find.text(reset ? 'Forgot Password?' : 'Create Account'));
+      final inputs = {
+        'email': 'test@example.org',
+        if (!reset) ...{
+          'full_name': 'Test Teacher',
+          'phone': '+919876543210',
+          'institution': 'College',
+          'password': 'Example Only 208',
+          'confirm_password': 'Example Only 208',
+        },
+      };
+      for (final entry in inputs.entries) {
+        await tester.enterText(
+          find.byKey(Key('account-${entry.key}')),
+          entry.value,
+        );
+      }
+      await tap(find.byKey(const Key('submit-account')));
+      expect(find.text('Check your inbox'), findsOneWidget);
+      await tap(
+        find.text(
+          reset ? 'Back to Sign In' : 'Already have an account? Sign In',
+        ),
+      );
+    }
+    expect(requests, ['/auth/register/', '/auth/forgot-password/']);
+    expect(await storage.hasSession(), isFalse);
+  });
+
   test('release API rejects local and emulator endpoints', () {
     for (final host in [
       'localhost',
